@@ -1,0 +1,12 @@
+# conda 環境（每個人自己建，見 README）
+.conda/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 資料集與實驗輸出（太大或可重新產生）
+data/*
+!data/README.md
+results/
+results_*/
+out/
