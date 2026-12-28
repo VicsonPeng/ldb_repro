@@ -1,0 +1,215 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage{cvpr}
+\usepackage{xeCJK}
+% Metric-compatible fallbacks let the file build without the Windows fonts.
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}
+\IfFontExistsTF{Microsoft JhengHei}{\setCJKmainfont{Microsoft JhengHei}}{\setCJKmainfont{Noto Sans CJK TC}}
+\usepackage[colorlinks,allcolors=MidnightBlue]{hyperref}
+\def\confName{Image and Video Generation Final Project}
+\def\confYear{2026}
+\def\paperID{9}
+\title{Reproducing Layered Diffusion Brushes:\\Edit Fidelity, Layer Retention, and the Cost of Reusing Latents}
+\author{王佳欣 \qquad 徐凡懿 \qquad 彭程 \qquad 周宇彥\\Group 9}
+\begin{document}
+\maketitle
+\begin{abstract}
+Layered Diffusion Brushes (LDB) accelerates local image editing by reusing intermediate diffusion states. We reimplemented the method and examined what users obtain for the time saved. On 620 PIE-Bench images, an eight-step edit took 0.24 seconds on an RTX 4090, close to the reported 0.25 seconds. Yet the directional CLIP score was 8.45 versus 16.74 in the paper, which does not state the step count behind its quality scores. Starting earlier and running 18 steps raised the score to 14.62 at twice the latency. A minimum pixel-change requirement sharply reduced the measured success rate but did not explain the improvement with more steps. For layered edits, a reviewer recognized 12 of 15 initially successful second-layer objects after the first layer was revised. Both requested edits were correct in only 10 of 30 distinct outputs. In separate timing experiments, reusing cached states saved 42.7\% across 20 retries and 49.0\% when adding 20 overlapping layers. A policy that re-inverts whenever masks overlap saved only 4.8\%.
+\end{abstract}
+
+\section{Introduction}
+Suppose a user selects a dog on a lawn and asks for a leopard. A model can add spots while leaving the dog's head and silhouette intact. The image may look convincing with the lawn unchanged, yet the dog has not become a leopard.
+
+Gholami and Xiao~\cite{ldb} propose LDB for fast, localized editing with independently revisable layers. Like Blended Latent Diffusion (BLD)~\cite{bld}, LDB uses a mask to protect content outside an edit. Its distinctive computational choice is to store source states and restart partway through denoising. This saves work on every retry but leaves fewer opportunities to change object geometry. BrushNet~\cite{brush} offers a different comparison by conditioning inpainting on masked image features through a trained branch.
+
+We investigate three questions. How much denoising is needed for different edits? When an earlier layer changes, how often do later objects survive? When does reusing intermediate states reduce total interaction time?
+
+\section{Implementation}
+\paragraph{Source trajectory.}
+We use DreamShaper 7, a Stable Diffusion 1.5 derivative~\cite{dream,ldm}, at $512\times512$ resolution in half precision. We number latent states in execution order. $Z_0$ is noisy and $Z_{25}$ is the final latent. Generated images supply these states directly. For photographs, we estimate them with DDIM inversion~\cite{ddim} without classifier-free guidance. The paper uses Direct Inversion~\cite{direct}. That method corrects the source branch to follow the DDIM inversion trajectory, which is the trajectory LDB caches. Its code suggests identical cached states, but we did not verify this numerically.
+
+\paragraph{Local editing.}
+For an edit lasting $n$ steps we restart at $r=25-n$. We resize the edit mask $m$ to the $64\times64$ latent grid, retain fractional boundary values and broadcast it across four channels. For fresh Gaussian noise $\epsilon$ and brush strength $\alpha$, the edited state is
+\begin{equation}
+ Z'_r=Z_r+\alpha\sqrt{\mathrm{Var}(Z_r)}(\epsilon\odot m).
+\end{equation}
+We denoise under the target prompt using DDIM with $\eta=0$ and guidance scale 7.5. At step $b=23$, we restore the original features outside the mask,
+\begin{equation}
+ Z'_b\leftarrow m\odot Z'_b+(1-m)\odot Z_b,
+\end{equation}
+then run the last two steps jointly. Increasing $n$ moves the restart earlier, while increasing $\alpha$ perturbs a given state more strongly.
+
+\paragraph{Implementation checks.}
+Our 32 tests include comparisons with reference implementations, denoiser call counts and mask support. In small behavioral checks, delaying the blend reduced mean background pixel change from 13.1 to 5.0 on a 0--255 scale. Increasing brush strength raised change inside the mask from 20 to 80. These observations agree with the trends in the paper's Figures 7 and 12. Code, protocols and results are at \href{https://github.com/VicsonPeng/ldb_repro}{VicsonPeng/ldb\_repro}. The supplement recomputes the main tables from saved scores.
+\begin{table*}[t]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrr@{}}
+\toprule
+Source & Method & CS $\uparrow$ & IR $\uparrow$ & HPS $\uparrow$ & LPIPS $\downarrow$ & CS-D $\uparrow$ & Seconds $\downarrow$ & VLM (\%) & Strict (\%)\\
+\midrule
+Paper~\cite{ldb} & BLD & 31.35 & 50.68 & 26.36 & 4.19 & 17.22 & 1.47 & -- & --\\
+& BrushNet &31.50&72.77&26.66&8.67&16.88&7.51&--&--\\
+& LDB &31.66&86.02&26.60&1.91&16.74&0.25&--&--\\
+\midrule
+Ours & BLD &32.20&73.94&27.88&\textbf{2.06}&\textbf{16.56}&0.67&69.8&68.1\\
+& BrushNet &\textbf{32.33}&\textbf{82.50}&\textbf{28.03}&3.29&16.48&0.96&\textbf{70.8}&\textbf{70.3}\\
+& LDB, 8 steps &30.29&13.58&27.29&2.08&8.45&\textbf{0.24}&42.1&8.1\\
+& LDB, 18 steps &31.82&67.78&27.88&2.28&14.62&0.48&65.5&49.0\\
+\bottomrule
+\end{tabular*}
+\caption{PIE-Bench comparison. Bold marks the best value within our runs. IR (ImageReward), HPS, background LPIPS and CS-D are scaled by 100. The paper labels its IR column $\times10$. We read it as $\times100$, which puts its baselines on the same scale as ours. The paper reports eight steps for timing only. The last two columns are our own pass rates, unavailable for the paper.}
+\label{tab:pie}
+\end{table*}
+\section{Single-edit evaluation}
+\paragraph{Protocol.}
+From 700 PIE-Bench cases~\cite{direct}, we reserved 20 for tuning and 60 for a pilot, leaving 620 for comparison. We used DreamShaper 7 for both baselines to reduce backbone differences, whereas the paper used method-specific defaults. We fixed $\alpha=0.5$ for both LDB settings. Timings on an RTX 4090 cover one warmed-up edit after source preparation. We omit the paper's MagicBrush benchmark, three other baselines and user study. Aesthetic score, local CLIP and PSNR are in our repository.
+
+\paragraph{What the scores measure.}
+CLIP score (CS) compares the output with the target caption~\cite{clip}. Directional CLIP (CS-D) compares the change in image embeddings with the change in caption embeddings using cosine similarity~\cite{nada}. The paper does not name its CLIP model. We report ViT-B/16 because it puts the baselines on the published scale. With ViT-L/14 the pattern is the same, with CS-D of 8.13 at eight steps, 13.78 at 18 and 15.29 for BLD. ImageReward~\cite{ir} and HPS v2~\cite{hps} estimate preference given the prompt and output. LPIPS~\cite{lpips} measures perceptual change outside the mask. A visually pleasing, largely unchanged output can score well on HPS and preservation while missing the requested edit.
+
+\paragraph{Two pass rates.}
+We give Qwen2.5-VL-7B-Instruct~\cite{qwen} both images and the editing instruction. For each question we normalize the logits of Yes and No with a two-way softmax. We average the probability of Yes to successful completion and No to a missing, incomplete or corrupted edit. A score of at least 0.5 passes the VLM check.
+
+Our stricter rule adds two tests. We omit the instruction and ask the same model to look only at the edited image for noise, broken shapes or other artifacts. The probability of Yes must be below 0.5. We also require $d_m\geq0.1$, where $d_m$ is the mean absolute RGB difference over masked pixels and channels on a $[0,1]$ scale. We selected this heuristic on tuning images to screen out near-copies. It can reject valid subtle edits. We added the artifact question after inspecting outputs from the sweep in Section~\ref{sec:steps}, so the strict rule was not fixed before evaluation.
+
+\paragraph{Latency and fidelity.}
+Table~\ref{tab:pie} shows that eight-step LDB closely matched the published latency. Its speedup over BrushNet fell from $30\times$ to about $4\times$ because our BrushNet run was also much faster, at 0.96 rather than 7.51 seconds. Background LPIPS differed by only 0.02 between LDB and BLD, compared with 2.28 in the paper. Extending LDB to 18 steps increased CS-D by 6.17 while adding 0.24 seconds. ImageReward shows the largest mismatch. LDB leads the three methods in the paper, whereas ours trails both baselines at either step count. Neither setting establishes the authors' unreported quality configuration.
+
+\paragraph{Where the pass rate falls.}
+At eight steps, 261 of 620 outputs passed the VLM check. The artifact test left 218 and the change cutoff left 50. HPS barely separates the 168 near-copies (27.52) from the 50 that passed (27.62). At 18 steps the corresponding counts were 406, 383 and 304. Without the cutoff the comparison is 35.2\% versus 61.8\%. The magnitude depends strongly on the cutoff (Table~\ref{tab:cut}).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Minimum $d_m$ & BLD & BrushNet & 8 steps & 18 steps\\
+\midrule
+None &69.2&70.6&35.2&61.8\\
+0.05 &69.0&70.6&30.3&60.0\\
+0.10 &68.1&70.3&8.1&49.0\\
+0.125 &67.1&69.4&2.4&37.7\\
+\bottomrule
+\end{tabular*}
+\caption{Pass rates (\%) after the VLM and artifact checks. Both LDB settings are more sensitive to the cutoff than the baselines.}
+\label{tab:cut}
+\end{table}
+
+\paragraph{Human checks.}
+For 43 reviewed method outputs, adding the cutoff improved agreement from 31 to 35 decisions. For 84 reviewed sweep outputs it reduced agreement from 79 to 78. In the first set the reviewer accepted 7 of 14 BLD, 12 of 15 BrushNet and 2 of 14 eight-step LDB outputs, so the ranking holds. All eight strict-rule errors there were false passes. A single group member assessed these samples without blinding, and the first set covers one task category.
+
+The mean $d_m$ was 0.0775 for eight-step LDB, 0.1324 at 18 steps, 0.2630 for BLD and 0.2695 for BrushNet, so a fixed cutoff affects methods unequally and we report both rates.
+\section{Effect of edit steps and strength}\label{sec:steps}
+\begin{figure}[t]
+\centering
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cccc@{}}
+Source & Paper~\cite{ldb} & Ours, 8 & Ours, 18
+\end{tabular*}
+\includegraphics[width=\linewidth]{../example1.jpg}
+\caption{Matched visual comparisons with the paper's published examples. Rows show a pig, a leopard, fog and a cartoon portrait as targets. The full benchmark caption for the second row is ``a leopard dog lying on grass.'' The authors' step counts are unknown.}
+\label{fig:match}
+\end{figure}
+Figure~\ref{fig:match} illustrates a distinction between texture and geometry. The eight-step result adds spots to the dog but retains much of its outline. With 18 steps the head and torso look more feline. The mouse similarly becomes a recognizable pig, although a red smear remains where its whiskers were. More steps do not solve every case. In the fog example the eight-step sky breaks into speckles, and neither setting produces the fog bank seen in the published result. On a separate 60-image pilot, replacing full sentences with short phrases yielded the same eight-step strict rate of 6.7\%.
+
+\paragraph{Step and strength sweep.}
+We evaluated 200 images at five step counts and five strengths, producing 5,000 outputs. They cover object swaps (72), attribute edits (96) and pose changes (32), but no additions, deletions, backgrounds or styles. Table~\ref{tab:sweep} reports strict success. The best strength in each row was either 0.5 or 0.75, but this depends on the pixel cutoff. At eight steps, raising $\alpha$ from 0.5 to 0.75 lifted strict success from 11.5\% to 20.5\%. Without the cutoff, success instead fell from 33.0\% to 28.0\%, as outputs flagged for artifacts rose from 4.5\% to 32.5\%. Under that rule $\alpha=0.5$, the value in Table~\ref{tab:pie}, was best at every step count.
+
+At $\alpha=0.5$, removing the cutoff gave 21.5, 33.0, 43.5, 56.5 and 64.0\% as $n$ increased. The gain from eight to 23 steps shrank from 48.5 to 31 points but remained positive.
+
+\begin{table}[t]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrr@{}}
+\toprule
+$n\backslash\alpha$ &0.25&0.50&0.75&1.00&1.25\\
+\midrule
+4&0&4&\textbf{6}&3.5&2.5\\
+8&3.5&11.5&\textbf{20.5}&11&6.5\\
+13&18&25&\textbf{25.5}&18&14\\
+18&41&\textbf{46}&43&32&18\\
+23&56.5&\textbf{60}&58&52&38\\
+\bottomrule
+\end{tabular*}
+\caption{Strict success (\%) on the same 200 images in each cell. Bold indicates the highest rate per row.}
+\label{tab:sweep}
+\end{table}
+\paragraph{Task complexity.}
+For each image we found the smallest tested $n$ that succeeded at any strength. Thirty-nine images never passed. Among the rest, median step counts were 18 for attribute edits, 15.5 for object edits and 13 for structural (pose) edits. A Kruskal--Wallis test found no clear group difference in this minimum ($p=0.48$). The share of the 25 settings that succeeded per image did differ across groups ($p=0.022$), at 20\% for attribute, 30\% for object and 25\% for structural edits. In a logistic regression with errors clustered by image, larger masks were associated with lower success ($p<0.001$), while prompt distance showed no clear association ($p=0.12$).
+
+On the 620-image comparison, strict success for object swaps was 64\% at 18 steps versus 65\% for BLD. Color changes yielded 34\% versus 84\%. A modest color shift may fail the pixel rule even when meaningful. Choosing settings per task on pilot images gave 49.5\%, versus 49.0\% for fixed 18-step edits.
+
+\section{Revising earlier layers}\label{sec:layers}
+Each layer stores its mask, prompt, seed, parameters, visibility and cached states. Hiding or revising a layer triggers a rebuild of affected visible successors. When masks overlap, an old trajectory may omit content that a later edit needs. Our \emph{Auto} policy re-inverts the current output on overlap with edits since the last inversion. \emph{Cache} reuses available states. Both invert if the required restart state is missing. For disjoint edits with sufficient cached states the paths coincide.
+
+In Figure~\ref{fig:layers}, removing the boat should expose water while preserving the rocks added after it. Each rebuild is a new opportunity for failure, so we record whether later objects were present before the revision as well as afterward.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../example2.jpg}
+\caption{Layer operations from left to right. Starting at a beach, we add a sailboat, add rocks, hide the boat, then replace it with a red fishing boat. The rocks remain present, but their shape and position change after the boat is hidden.}
+\label{fig:layers}
+\end{figure}
+\paragraph{Protocol.}
+We selected 35 two-edit cases from MagicBrush~\cite{magic}, wrote revision targets and ran three seeds per case and policy at $n=18$, $\alpha=0.5$. Eighteen cases had mask intersection-over-union of at least 0.10. Seven checks per run tracked layer creation, visibility and revision. This experiment used the earlier caption-based VLM judge without the single-edit pixel cutoff.
+
+\paragraph{Retention versus joint success.}
+One reviewer assessed 20 cases, ten overlapping and ten disjoint. Auto and Cache follow the same path on disjoint cases, so we count those outputs once, leaving 30 distinct outputs. Of 22 initially visible first-layer objects, 21 disappeared when hidden. Only 15 of 30 second-layer requests succeeded initially. After revising layer one, 12 of those 15 remained recognizable (80\%). Yet both requested layers were correct in only 10 of all 30 outputs (33\%). Of 17 second-layer failures after revision, 14 were already failures before it. Better initial generation could therefore fix more failures than a new rebuild policy. These checks ask only whether the target is recognizable. They miss changes of identity and defects in lighting, scale and seams.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Outcome & Auto & Cache & Separate\\
+\midrule
+Initial layer 2 &12/54&16/54&21/51\\
+Layer 2 retained &6/12&14/16&21/21\\
+Both correct after revision &8/54&5/54&14/51\\
+\bottomrule
+\end{tabular*}
+\caption{Automated judgments. Auto and Cache columns use overlapping cases. Separate reports one copy of the identical disjoint runs. Retention conditions on initial success.}
+\label{tab:layers}
+\end{table}
+\paragraph{Effect of re-inversion.}
+On overlapping edits, Auto gained three joint successes over Cache (Table~\ref{tab:layers}). In seven of its eight, layer two had failed before the revision, so the rebuild acted as a second attempt rather than as retention. We resampled 18 cases 1,000 times, keeping the three seeds and both policies paired. The estimated difference was $+5.6$ percentage points (95\% interval $-3.7$ to $16.7$, which includes zero). The retention fractions condition on different initially successful subsets, and separate and overlapping cases contain different images, so neither comparison is causal. The judge is also noisy, agreeing with the reviewer on 162 of 210 checks (77\%, $\kappa=0.54$).
+\section{Time savings from caching}
+We measured complete interaction sequences on an RTX 2080 Ti. They include initial preparation and are not comparable with the per-edit times in Table~\ref{tab:pie}.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+20 operations & Reinvert & Reuse & Auto & BLD\\
+\midrule
+Retry one layer &60.90&\textbf{34.89}&--&43.42\\
+Add overlapping layers &64.99&\textbf{33.13}&61.89&44.07\\
+\bottomrule
+\end{tabular*}
+\caption{Cumulative seconds including cache setup. Retries change only the seed. For added layers, Reuse is the Cache policy.}
+\label{tab:time}
+\end{table}
+
+\paragraph{Retries.}
+Over 20 attempts, reusing the source trajectory saved 26.01 seconds, or 42.7\%, over repeated inversion (95\% interval 20.74 to 28.76). Savings were sustained from attempt two. Against BLD, which needs no inversion, reuse saved 8.53 seconds (19.6\%) and broke even at attempt four. Changing seeds alone did little for persistent failures. Five of ten cases had a successful output at attempt one and still five after 20 attempts, while BLD rose from five to six.
+
+\paragraph{Stack depth.}
+When adding 20 overlapping layers, Cache saved 31.87 seconds (49.0\%) over repeated inversion (Table~\ref{tab:time}). Repeated overlap forced Auto to invert frequently, leaving only 3.10 seconds of savings (4.8\%) and making it 17.83 seconds slower than BLD. Section~\ref{sec:layers} found no clear quality advantage that would justify this cost, although we did not test image quality for such deep stacks. Excluding six of 180 sessions with high CPU load changes the savings to 1.93 seconds for Auto and 28.56 for retries.
+
+On an existing 20-layer stack, one revision of the first, middle or final layer cost 61.12, 29.24 or 1.74 seconds with Auto. Cache took 31.24, 15.63 or 1.59 seconds. Earlier layers have more successors to rebuild.
+
+\section{Conclusion}
+We reproduced the reported edit latency, background preservation and several local behaviors of LDB, but not its reported edit quality at the only step count the paper states. Starting earlier improved instruction following under every scoring rule we tested, at the cost of longer edits, but still trailed BLD and BrushNet on the same backbone. For layered work, reusing cached states saved time for both retries and overlapping stacks. Re-inverting on overlap gave up most of that saving without a clear gain in quality.
+\clearpage
+\begin{thebibliography}{14}
+\bibitem{bld} Omri Avrahami, Ohad Fried, and Dani Lischinski. Blended latent diffusion. \emph{ACM Transactions on Graphics}, 42(4), 2023.
+\bibitem{qwen} Shuai Bai et al. Qwen2.5-VL technical report. \emph{arXiv:2502.13923}, 2025.
+\bibitem{nada} Rinon Gal, Or Patashnik, Haggai Maron, Amit H. Bermano, Gal Chechik, and Daniel Cohen-Or. StyleGAN-NADA: CLIP-guided domain adaptation of image generators. \emph{ACM Transactions on Graphics}, 41(4), 2022.
+\bibitem{ldb} Peyman Gholami and Robert Xiao. \href{https://arxiv.org/html/2405.00313v2}{Streamlining image editing with layered diffusion brushes}. In \emph{ICCV}, 2025.
+\bibitem{brush} Xuan Ju et al. BrushNet: A plug-and-play image inpainting model with decomposed dual-branch diffusion. In \emph{ECCV}, 2024.
+\bibitem{direct} Xuan Ju et al. Direct inversion: Boosting diffusion-based editing with 3 lines of code. \emph{arXiv:2310.01506}, 2023.
+\bibitem{dream} Lykon. DreamShaper 7. Model checkpoint, \url{https://huggingface.co/Lykon/dreamshaper-7}.
+\bibitem{clip} Alec Radford et al. Learning transferable visual models from natural language supervision. In \emph{ICML}, 2021.
+\bibitem{ldm} Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Bj\"orn Ommer. High-resolution image synthesis with latent diffusion models. In \emph{CVPR}, 2022.
+\bibitem{ddim} Jiaming Song, Chenlin Meng, and Stefano Ermon. Denoising diffusion implicit models. In \emph{ICLR}, 2021.
+\bibitem{hps} Xiaoshi Wu et al. Human Preference Score v2: A solid benchmark for evaluating human preferences of text-to-image synthesis. \emph{arXiv:2306.09341}, 2023.
+\bibitem{ir} Jiazheng Xu et al. ImageReward: Learning and evaluating human preferences for text-to-image generation. In \emph{NeurIPS}, 2023.
+\bibitem{magic} Kai Zhang et al. MagicBrush: A manually annotated dataset for instruction-guided image editing. In \emph{NeurIPS}, 2023.
+\bibitem{lpips} Richard Zhang, Phillip Isola, Alexei A. Efros, Eli Shechtman, and Oliver Wang. The unreasonable effectiveness of deep features as a perceptual metric. In \emph{CVPR}, 2018.
+\end{thebibliography}
+\end{document}

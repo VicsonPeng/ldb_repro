@@ -8,6 +8,8 @@ The single-edit part covers the core algorithm, the BLD and BrushNet baselines, 
 
 The layered part covers the layer system, the editor UI, the MagicBrush data, RQ2 and RQ3. The code is described in [layered/README.md](layered/README.md) and the results are in [reports_layered/README.md](reports_layered/README.md).
 
+The submitted course report (CVPR template, PDF and LaTeX source) and the supplementary material (ZIP) are in [final_submission/](final_submission/). In the extracted supplement, `python check.py` recomputes the reported counts from saved scores and should print exactly `expected.txt`.
+
 | Research question | Topic |
 |---|---|
 | RQ1 | Denoising steps n and brush strength α needed for different types of edits |
@@ -279,6 +281,7 @@ docs/
 layered/               layer system, editor UI, MagicBrush loader, and the RQ2/RQ3 cases, scripts and tests
 reports_layered/       RQ2 and RQ3 results: report, data CSVs, tables, figures
 reports/               Table 1 and RQ1 results: data CSVs, tables, figures, example images (tracked in git)
+final_submission/      submitted CVPR report (PDF, LaTeX source) and supplementary ZIP
 data/                  datasets (not in git)
 out/, results/         raw outputs and all images (not in git, can be regenerated; index in reports/README.md)
 ```
