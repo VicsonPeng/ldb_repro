@@ -1,4 +1,4 @@
-# A 組實驗：做了什麼、怎麼重跑
+# 單次編輯實驗（Table 1 與 RQ1）：做了什麼、怎麼重跑
 
 **狀態：全部完成（2026-12-13）。** 結果、圖表、範例圖都在 [reports/README.md](../reports/README.md)。這份文件記錄每一步的指令、設定和花費的時間，讓別人可以從頭重跑。
 
@@ -21,8 +21,8 @@ HF 上的 `UB-CVML-Group/PIE_Bench_pp` 雖然有 700 張圖，但大多數遮罩
 ## 1. 一鍵重跑全部
 
 ```bash
-nohup setsid bash scripts/run_all_a.sh   > logs/queue.log 2>&1 &   # 第 1 段：tune、Table 1、RQ1 的編輯 + VLM 判斷
-nohup setsid bash scripts/run_final_a.sh > logs/final.log 2>&1 &   # 第 2 段：會等第 1 段結束；依任務選 n、IR/HPS/AS、ViT-B CLIP、報告
+nohup setsid bash scripts/run_all.sh   > logs/queue.log 2>&1 &   # 第 1 段：tune、Table 1、RQ1 的編輯 + VLM 判斷
+nohup setsid bash scripts/run_final.sh > logs/final.log 2>&1 &   # 第 2 段：會等第 1 段結束；依任務選 n、IR/HPS/AS、ViT-B CLIP、報告
 ```
 
 - 兩支腳本都會自己等到有足夠空閒顯存的 GPU 才開始每個工作，適合共用的機器。
@@ -35,7 +35,7 @@ nohup setsid bash scripts/run_final_a.sh > logs/final.log 2>&1 &   # 第 2 段�
       git+https://github.com/openai/CLIP.git
   ```
   主環境 `.conda` 完全不受影響。
-- 最後由 `scripts/make_report_a.py` 把所有東西收進 `reports/`。
+- 最後由 `scripts/make_report.py` 把所有東西收進 `reports/`。
 
 ## 2. 各步驟
 
@@ -114,7 +114,7 @@ python scripts/judge_agreement.py        # → results/judge_agreement.md
 ### 2.5 收集報告
 
 ```bash
-python scripts/make_report_a.py          # results/ → reports/（data、tables、fig）
+python scripts/make_report.py          # results/ → reports/（data、tables、fig）
 ```
 
 ## 3. 實際花費（RTX 4090，和其他人共用）

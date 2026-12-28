@@ -1,177 +1,284 @@
-# Layered Diffusion Brushes 重現（ICCV 2025）
+# Reproducing Layered Diffusion Brushes (ICCV 2025)
 
-重現 Gholami & Xiao, *Layered Diffusion Brushes*（ICCV 2025, arXiv 2405.00313）。論文沒有公開程式碼，這裡是從頭實作的版本。
+A reimplementation of Gholami and Xiao, *Streamlining Image Editing with Layered Diffusion Brushes* (ICCV 2025, arXiv 2405.00313).
 
-- **A 組（已完成）：** 核心演算法、給 B 組的 API、baseline（BLD、BrushNet）、評估指標、Table 1 與 RQ1 的實驗腳本。
-- **B 組（接手）：** 圖層管理、編輯器 UI、MagicBrush 資料、圖層操作案例、RQ2、RQ3。
+The project has two parts.
 
-> **B 組請照這份 README 由上往下做：** 安裝 → 跑測試確認環境沒問題 → 跑示範 → 讀 [docs/API.md](docs/API.md) → 開始寫圖層系統。
+The single-edit part covers the core algorithm, the BLD and BrushNet baselines, the metrics, Table 1 and RQ1. Results are in [reports/README.md](reports/README.md).
+
+The layered part covers the layer system, the editor UI, the MagicBrush data, RQ2 and RQ3. The code is described in [layered/README.md](layered/README.md) and the results are in [reports_layered/README.md](reports_layered/README.md).
+
+| Research question | Topic |
+|---|---|
+| RQ1 | Denoising steps n and brush strength α needed for different types of edits |
+| RQ2 | Retention of later layers after an earlier layer is hidden or revised |
+| RQ3 | Time saved by reusing cached intermediate states |
+
+The detailed documents linked from this page are written in Chinese.
 
 ---
 
-## 1. 安裝（第一次，約 15 分鐘）
+## Installation
 
-需求：Linux、NVIDIA GPU（≥ 8 GB 即可跑編輯；VLM 判斷器全放 GPU 要約 17 GB，或用 `--max-gpu-gb 9` 部分放 CPU，只要約 10.5 GB）、CUDA 12.x 驅動、conda（Miniconda 即可）。
+Requires Linux, an NVIDIA GPU with a CUDA 12.x driver, and conda.
 
 ```bash
-git clone <這個 repo 的網址> ldb_repro
+git clone https://github.com/VicsonPeng/ldb_repro.git
 cd ldb_repro
-conda create -p ./.conda python=3.11 -y      # 環境建在 repo 裡的 .conda/（已被 .gitignore 排除）
+conda create -p ./.conda python=3.11 -y      # environment inside the repo, ignored by git
 conda activate ./.conda
-pip install -r requirements.txt              # torch 2.6.0（CUDA 12.4 版）+ diffusers 0.32.2 等，版本全部固定
+pip install -r requirements.txt              # torch 2.6.0 (CUDA 12.4 build), diffusers 0.32.2, etc.; all versions pinned
 ```
 
-- 之後每次開新 terminal 都要先 `cd ldb_repro && conda activate ./.conda`。下面所有指令都假設你在 repo 根目錄、環境已啟用。
-- 模型（DreamShaper 7、CLIP、BrushNet、Qwen2.5-VL）第一次用到時會自動下載到 `~/.cache/huggingface`，總共約 25 GB；只用 `LDBEditor` 的話約 2 GB。
-- **GPU 是共用的：** 執行前先 `nvidia-smi` 看哪張卡有空，再 `export CUDA_VISIBLE_DEVICES=0`（或 1）。
+Run all commands below from the repo root with the environment active. Models are downloaded automatically on first use.
 
-## 2. 確認環境沒問題（約 1–2 分鐘）
+## Check the setup
 
 ```bash
-python -m pytest tests -q -p no:cacheprovider -W ignore
+python -m pytest tests -q -p no:cacheprovider -W ignore            # core
+python -m pytest layered/tests -q -p no:cacheprovider -W ignore    # layer system and editor
 ```
 
-應該看到 **31 passed, 1 skipped**（被跳過的是 VLM 測試，GPU 剩不到 10.5 GB 時會自動跳過；10.5–17 GB 時會自動部分放 CPU）。
-這 32 項測試把我們的實作逐項對照 diffusers、torchmetrics 和 PIE-Bench 官方程式碼，每項在證明什麼見 [docs/TESTS.md](docs/TESTS.md)。
-**只要有任何一項 failed，先不要往下做，回報 A 組。**
+The 32 core tests compare our implementation with diffusers, torchmetrics and the official PIE-Bench code. [docs/TESTS.md](docs/TESTS.md) explains what each one verifies.
 
-## 3. 跑圖層示範（約 30 秒）
+## Run the layer demo
 
 ```bash
 python scripts/demo_layers.py
 ```
 
-流程：生成海灘 → 圖層 1 加船 → 圖層 2 加石頭 → 隱藏圖層 1 → 修改圖層 1（改成紅色漁船）。結果存在 `out/demo_layers/`，終端機會印出每一步的秒數。應該長這樣：
+The demo generates a beach, adds a boat (layer 1), adds rocks (layer 2), hides layer 1, then revises layer 1 into a red fishing boat. Images are saved to `out/demo_layers/` and the time of each step is printed. The result should look like this:
 
 ![demo](docs/img/demo_layers.png)
 
-這支腳本只有 30 行，就是 B 組圖層系統要做的事情的最小版本，建議先讀懂它。
+This script is a minimal example of layer operations. The full layer system is described in [layered/README.md](layered/README.md).
 
-## 4. 最小用法
+## Run the editor
+
+```bash
+python -m layered.ui.server
+```
+
+Open http://localhost:7860 in a browser. If the server runs on another machine, forward the port first with `ssh -L 7860:localhost:7860 <host>`.
+
+1. Enter a prompt and click Generate, or click Upload to use your own image. For an upload, the prompt should describe the image.
+2. Click Create New Layer and enter what to add or change in Regen Prompt.
+3. Click or drag on the image to place the box mask. To paint a mask instead, turn on Use Custom Mask.
+4. Adjust Brush Strength (α), Regen Steps (n) and Regen Seed. We recommend n = 18 and α = 0.5 as a starting point. For uploaded images or overlapping layers, α around 1.0 often works better.
+5. Add more layers, or hide, revise, reorder and delete existing ones. Later layers are rebuilt automatically.
+
+## Use it from Python
 
 ```python
 import numpy as np
 from ldb import LDBEditor, EditParams
 
-ed = LDBEditor()                                         # DreamShaper 7 + DDIM，N = 25 步，512×512，fp16
-base = ed.generate("photo of a beach", seed=0)           # 文生圖；真實照片用 ed.invert(pil_image, "描述這張圖的 prompt")
+ed = LDBEditor()                                         # DreamShaper 7 + DDIM, N = 25 steps, 512×512, fp16
+base = ed.generate("photo of a beach", seed=0)           # text to image; for a real photo use ed.invert(pil_image, "prompt describing the photo")
 
 mask = np.zeros((512, 512), np.float32)
-mask[250:340, 60:260] = 1                                # 1 = 要編輯的區域，0 = 保持不變
+mask[250:340, 60:260] = 1                                # 1 = region to edit, 0 = keep unchanged
 
 L1 = EditParams(mask=mask, prompt="a white sailing boat on the sea", seed=3, strength=0.75, n=18)
-out = ed.edit(base, L1)                                  # 回傳新的 EditState，base 本身不會被改動
+out = ed.edit(base, L1)                                  # returns a new EditState; base itself is not modified
 out.image.save("boat.png")
-print(out.info["sec"], out.info["reinverted"])           # 這次編輯花的秒數；有沒有觸發重新反轉
+print(out.info["sec"], out.info["reinverted"])           # seconds for this edit; whether it triggered a re-inversion
 
-states = ed.apply_layers(base, [L1, L2])                 # 多個圖層依序疊加（L2 也是一個 EditParams），回傳每層之後的 state
+mask2 = np.zeros((512, 512), np.float32)
+mask2[380:500, 330:500] = 1
+L2 = EditParams(mask=mask2, prompt="a pile of large rocks on the beach", seed=5, strength=0.5, n=13)
+states = ed.apply_layers(base, [L1, L2])                 # applies the layers in order and returns the state after each one
 ```
 
-完整的參數表、`info` 計時欄位、圖層語意、隱藏／刪除／修改圖層時該從哪裡重算，全部在 **[docs/API.md](docs/API.md)**。
+[docs/API.md](docs/API.md) covers all parameters, the timing fields in `info`, layer semantics, and where to rebuild from when a layer is hidden, deleted or revised.
 
-## 5. B 組要做的事，以及可以直接用的東西
+## Prepare the datasets
 
-| B 組工作 | 直接用 | 說明 |
-|---|---|---|
-| 圖層管理（新增、隱藏、刪除、修改、重排） | `LDBEditor.edit`、`apply_layers`、`EditState` | 建議資料結構和重算規則見 API.md 第 4 節。重新反轉是自動的，不用自己處理。 |
-| 編輯器 UI | 同上；`gradio` 已在 requirements 裡 | α 滑桿建議 0–1.5；n 選項建議 {4, 8, 13, 18, 23}（API.md 第 6 節） |
-| MagicBrush 資料（IoU ≥ 0.10 判定重疊） | `ldb/pie_bench.py` 可以當讀取器的寫法參考 | 資料放 `data/MagicBrush/`（不進 git，見 [data/README.md](data/README.md)） |
-| RQ2、≥ 20 個圖層操作案例 | `ldb.metrics.Evaluator` | **評估必須用同一份程式碼**，數字才能和 A 組的 Table 1 比較 |
-| RQ3（快取 vs 全部重算的成本） | `ldb.baselines.full_regen`；`info["sec"]`、`info["reinvert_sec"]` | 計時前先跑一次 warm-up 丟掉；重新反轉的時間要算進重建成本 |
-| 編輯是否成功 | `ldb.vlm_judge.EditJudge`，或 `scripts/judge_vlm.py` 批次跑 CSV | 全放 GPU 約 17 GB；`EditJudge(max_gpu_gb=9)` 或 `--max-gpu-gb 9` 只要約 10.5 GB，分數相同、每張約 1.5 秒。建議先把圖存下來，最後一次判斷 |
+The demo and the editor need no dataset. The experiments use PIE-Bench for single edits and MagicBrush for layered edits.
 
-評估器的用法：
+For PIE-Bench, follow [data/README.md](data/README.md) and place the files as below:
+
+```
+data/PIE-Bench/mapping_file.json
+data/PIE-Bench/annotation_images/
+```
+
+For MagicBrush, download the dev and test splits:
+
+```bash
+python -c "from huggingface_hub import snapshot_download as d; d('osunlp/MagicBrush', repo_type='dataset', local_dir='data/MagicBrush', allow_patterns=['data/test-*', 'data/dev-*', '*.json'])"
+```
+
+## Reproduce the experiments
+
+### Recompute RQ2 and RQ3 from saved scores
+
+```bash
+bash scripts/recompute_layered.sh
+```
+
+This rebuilds the tables and figures in [reports_layered/](reports_layered/README.md) from the scores included in the repo. It needs no GPU, model or dataset.
+
+### Table 1 and RQ1
+
+```bash
+python scripts/tune_alpha.py --n 8
+python scripts/tune_alpha.py --n 18 --alphas 0.25,0.5,0.75,1,1.25 --out results/tune_n18
+bash scripts/run_all.sh
+```
+
+The first two commands create the tuning grids that `run_all.sh` needs. The script then runs the edits, the VLM judge and the analysis. Results are saved in `results/` and logs in `logs/`.
+
+ImageReward, HPS v2 and the final combined tables come from `scripts/run_final.sh`, which needs a second environment. See [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) for the setup.
+
+### RQ2 and RQ3
+
+```bash
+bash scripts/run_layered.sh          # both
+bash scripts/run_layered.sh rq2      # layer retention only
+bash scripts/run_layered.sh rq3      # timing only, use an idle GPU
+```
+
+Each run edits the images, judges them with the VLM and computes the statistics. Results are saved in `results/rq2_final` and `results/rq3_final`.
+
+## Evaluation and shared settings
+
+Using the evaluator:
 
 ```python
 from ldb.metrics import Evaluator
 ev = Evaluator()
 m = ev(src_img, edit_img, mask, src_prompt, tgt_prompt)
-# m 的欄位：CS, CS_L, CS_D, LPIPS_bg（×100）, PSNR_bg, margin, success
+# fields of m: CS, CS_L, CS_D, LPIPS_bg (×100), PSNR_bg, margin, success
 ```
 
-### 兩組共用的固定設定（不要改）
+### Fixed settings
 
-| 項目 | 值 |
+| Item | Value |
 |---|---|
-| Backbone | `Lykon/dreamshaper-7`，fp16，512×512 |
-| Scheduler | DDIM，eta = 0，N = 25，CFG = 7.5 |
-| 反轉 | DDIM inversion（論文用 Direct Inversion，差異見 IMPLEMENTATION_NOTES.md） |
-| Seed | 每個圖層自己的 `seed`；同參數 + 同 seed → 結果完全相同 |
-| 指標 | `ldb/metrics.py`（CLIP ViT-L/14、LPIPS squeeze、PSNR），兩組都用這份 |
-| 硬體 | RTX 4090；計時數字都以這張卡為準 |
+| Backbone | `Lykon/dreamshaper-7`, fp16, 512×512 |
+| Scheduler | DDIM, eta = 0, N = 25, CFG = 7.5 |
+| Inversion | DDIM inversion (the paper uses Direct Inversion; see [docs/IMPLEMENTATION_NOTES.md](docs/IMPLEMENTATION_NOTES.md) for the difference) |
+| Seed | Each layer has its own `seed`; the same parameters and seed give identical results |
+| Metrics | `ldb/metrics.py` (CLIP ViT-L/14, LPIPS squeeze, PSNR) |
+| Hardware | Table 1 and RQ1 were timed on an RTX 4090, RQ3 on an RTX 2080 Ti; the two are not directly comparable |
 
-如果真的需要改核心（`ldb/editor.py`、`ldb/metrics.py`），請先跟 A 組說，改完要確認 `pytest` 全部還是通過。
+## Results
 
-## 6. 目錄
+### Table 1 and RQ1: single edits
 
-```
-ldb/
-  editor.py            LDBEditor / EditParams / EditState：生成、反轉、快取 Z_r 和 Z_b、筆刷編輯、圖層串接
-  baselines.py         BLD（同 backbone）、full_regen（RQ3 的「全部重算」對照）
-  brushnet_baseline.py BrushNet（同 backbone，程式碼取自 IOPaint，Apache-2.0，見 brushnet_src/LICENSE）
-  metrics.py           CS / CS-L / CS-D / 背景 LPIPS 與 PSNR / CLIP margin
-  vlm_judge.py         編輯成功判斷（Qwen2.5-VL-7B）
-  pie_bench.py         PIE-Bench 讀取器與固定切分（tune 20 / pilot 60 / final 620）
-  datasets.py          資料集入口（pie；toy 只用來測試腳本）
-scripts/
-  demo_layers.py       給 B 組的圖層示範
-  tune_alpha.py        A：在 tune split 上選 α
-  run_table1.py        A：Table 1，LDB vs BLD vs BrushNet
-  run_rq1.py           A：Experiment I，n × α × 任務類型
-  judge_vlm.py         對任何結果 CSV 補上 VLM 判斷（A、B 都可用）
-  review_server.py     本機審核網頁：並排看原圖／編輯後、篩選、人工標註（存到 results/human_labels.csv），盲審模式算 κ
-  summarize_table1.py  A：彙整 Table 1
-  analyze_rq1.py       A：RQ1 的表格、熱度圖、統計檢定
-  select_adaptive_n.py A：在 RQ1 pilot 上依任務群組選 (n, α)
-  clip_b_metrics.py    A：CLIP ViT-B/16 版 CS（和論文同尺度）
-  quality_metrics.py   A：ImageReward、HPS v2、aesthetic（在 .venv_metrics 跑）
-  report_table1.py     A：Table 1 和論文並排
-  judge_agreement.py   人工標註 vs 自動判斷（κ）
-  run_all_a.sh, run_final_a.sh  A 組全部實驗的 GPU 佇列
-  make_report_a.py     A：把 results/ 收進 reports/
-tests/                 32 項測試（docs/TESTS.md）
-docs/
-  API.md               ★ B 組必讀：介面、圖層語意、計時欄位、參數經驗值
-  IMPLEMENTATION_NOTES.md  論文沒寫清楚的地方怎麼決定、baseline 和指標的定義、VLM 校準
-  TESTS.md             每項測試證明什麼、實測數字
-  EXPERIMENTS_A.md     A 組實驗的執行步驟、設定、實際花費
-reports/               ★ A 組最終結果：數據 CSV、統計表、圖表、範例圖（進 git）
-data/                  資料集（不進 git）
-out/, results/         原始輸出與全部圖片（不進 git，可重新產生；索引見 reports/README.md）
-```
+All numbers, figures and example images are in [reports/README.md](reports/README.md). Main results on 620 PIE-Bench images:
 
-建議 B 組的程式放在新的資料夾（例如 `layers/`、`ui/`、`scripts/b_*.py`），不要改動 `ldb/` 裡的檔案，這樣兩組不會衝突。
-
-## 7. 進度與結果
-
-- [x] 編輯 pipeline：每次編輯 0.24 秒（n = 8，RTX 4090），論文報告 0.25 秒。
-- [x] API、圖層串接、自動重新反轉、計時欄位；32 項測試通過。
-- [x] BLD 和 BrushNet baseline、評估指標（CLIP ViT-L/14 和 ViT-B/16、LPIPS、PSNR、ImageReward、HPS v2、aesthetic）、VLM 判斷器。
-- [x] PIE-Bench 原始資料已取得並驗證；論文逐句對照（IMPLEMENTATION_NOTES 第 2.5 節）。
-- [x] α 調參（tune split）、eta 對照。
-- [x] **Table 1**：PIE-Bench final 620 張，6 種方法（BLD、BrushNet、4 種 LDB 設定）。
-- [x] **RQ1**：final 200 張 × 25 種 (n, α) = 5,000 張，加上統計檢定和 logistic regression。
-- [x] 人工標註 185 張，驗證判斷器（RQ1 上 κ = 0.82）。
-
-**所有數字、圖表、範例圖都在 [reports/README.md](reports/README.md)。** 重點：
-
-| | 成功率（strict） | ImageReward ×100 | 背景 LPIPS ×100 | 秒／次 |
+| | Strict success | ImageReward ×100 | Background LPIPS ×100 | Seconds per edit |
 |---|---|---|---|---|
 | BLD | 0.68 | 73.9 | 2.06 | 0.67 |
 | BrushNet | 0.70 | 82.5 | 3.29 | 0.96 |
-| LDB n = 8、α = 0.5（論文設定） | **0.08** | 13.6 | 2.08 | 0.24 |
-| LDB n = 18、α = 0.5 | 0.49 | 67.8 | 2.28 | 0.48 |
-| *論文 LDB* | – | *86.0* | *1.91* | *0.25* |
+| LDB, n = 8, α = 0.5 (the paper's step count for timing) | **0.08** | 13.6 | 2.08 | 0.24 |
+| LDB, n = 18, α = 0.5 | 0.49 | 67.8 | 2.28 | 0.48 |
+| *LDB, as reported in the paper* | – | *86.0* | *1.91* | *0.25* |
 
-- **照論文設定重現不出論文的編輯效果。** 背景保留和速度一致，但 n = 8 時編輯幾乎沒發生。
-- **n = 18 時 LDB 才堪用，但仍輸給同 backbone 的 BLD 和 BrushNet。**
-- **RQ1：** 成功率主要由 n 決定（n = 23、α = 0.5 時 0.60；n = 8 時最多 0.20）；α 越大、遮罩越大越容易失敗。
+At n = 8 we could not reproduce the paper's edit quality. Background preservation and speed are close to the paper, but most edits barely change the image. The paper states n = 8 for timing only and does not give the step count behind its quality scores. LDB becomes usable at n = 18, but still trails BLD and BrushNet on the same backbone.
 
-**B 組的預設請用 n = 18、α = 0.5**（API.md 第 6 節）。物件類編輯想要更穩可以用 n = 23，代價是每次約 0.6 秒。
+For RQ1, success depends mainly on n. It reaches 0.60 at n = 23, α = 0.5, and at most 0.205 at n = 8. The best α at every n is 0.5 or 0.75, and larger masks fail more often.
 
-已知限制（細節見 [docs/IMPLEMENTATION_NOTES.md](docs/IMPLEMENTATION_NOTES.md)）：
+### RQ2: layer retention
 
-- **α 太大或 n 太小會出現彩色碎片（confetti）。**
-- **α 很大時遮罩外也會有輕微色偏**（約 3–8/255）。latent 層級的遮罩外是完全不變的，色偏來自 VAE decoder，是方法本身的性質。
-- **真實照片經過反轉再重建，背景誤差約 4/255**（DDIM 反轉的固有誤差）。
-- **成功判斷靠 VLM（`success_strict`）：** RQ1 上和人工一致（κ 0.82），Table 1 上中等偏高（κ 0.63），會把部分失敗判成成功。
+We selected 35 two-layer edits from MagicBrush (18 with overlapping masks, 17 without) and ran 3 seeds each at n = 18, α = 0.5. For overlapping masks we compare two policies. Auto re-inverts the current output before the next edit, and Cache reuses the stored states. Without overlap the two give identical results, so they are listed once.
+
+Automated judgments by the VLM:
+
+| | Overlapping, Auto | Overlapping, Cache | Separate |
+|---|---|---|---|
+| Layer 2 succeeds initially | 12/54 | 16/54 | 21/51 |
+| Layer 2 retained after revising layer 1 (if initially successful) | 6/12 | 14/16 | 21/21 |
+| Both layers correct after revision | 8/54 | 5/54 | 14/51 |
+
+Human check on 20 cases with 30 distinct outputs:
+
+| Outcome | Result |
+|---|---|
+| Layer 1 disappears when hidden (if initially successful) | 21/22 |
+| Layer 2 succeeds initially | 15/30 (50%) |
+| Layer 2 retained after revising layer 1 (if initially successful) | 12/15 (80%) |
+| Both layers correct after revision | 10/30 (33%) |
+
+Most layer 2 failures come from the initial generation rather than the rebuild. Of the 17 layer 2 failures after revision, 14 had already failed before it.
+
+Auto is not clearly better than Cache. Its rate of getting both layers correct is 5.6 percentage points higher, but the 95% interval, −3.7 to 16.7, includes zero. The VLM agreed with the human reviewer on 162 of 210 checks (77%, κ = 0.54).
+
+The reviewer labelled 40 outputs. In the 10 separate cases Auto and Cache produce the same output, so we count each pair once here, leaving 30. The [detailed report](reports_layered/README.md) lists all 40.
+
+### RQ3: time saved by caching
+
+Cumulative seconds for a sequence of operations on an RTX 2080 Ti, including the initial inversion:
+
+| Scenario | Method | 1 edit | 5 edits | 10 edits | 20 edits |
+|---|---|---|---|---|---|
+| Retry one layer | Reuse cached states | 3.08 | 9.50 | 18.06 | **34.89** |
+| | Re-invert every time | 3.03 | 15.23 | 30.45 | 60.90 |
+| | BLD | 2.14 | 10.83 | 21.68 | 43.42 |
+| Add overlapping layers | Cache | 3.08 | 9.34 | 17.19 | **33.13** |
+| | Auto | 3.12 | 15.09 | 30.11 | 61.89 |
+| | Re-invert every time | 3.64 | 17.77 | 33.77 | 64.99 |
+| | BLD | 2.18 | 10.98 | 22.00 | 44.07 |
+
+Over 20 retries of one layer, reusing cached states saves 42.7% compared with re-inverting every time, with savings from the 2nd attempt. Compared with BLD it saves 19.6%, breaking even at the 4th attempt.
+
+When adding 20 overlapping layers, Cache saves 49.0% but Auto only 4.8%. Auto is also 17.83 seconds slower than BLD.
+
+Earlier layers cost more to revise. In a stack of 20 overlapping layers, revising the first, middle or last layer takes 61.12, 29.24 or 1.74 seconds with Auto, and 31.24, 15.63 or 1.59 seconds with Cache.
+
+![Cumulative seconds in the three scenarios](reports_layered/figures/time.png)
+
+Methods, full statistics and limitations are in [reports_layered/README.md](reports_layered/README.md).
+
+### Known limitations
+
+Details are in [docs/IMPLEMENTATION_NOTES.md](docs/IMPLEMENTATION_NOTES.md).
+
+- Colored speckles appear when α is too large or n is too small.
+- A large α also shifts colors slightly outside the mask (about 3–8/255). The latents outside the mask are unchanged, and the shift comes from the VAE decoder.
+- Inverting and reconstructing a real photo changes the background by about 4/255, an inherent error of DDIM inversion.
+- Success is judged by a VLM (`success_strict`). It agrees well with human labels on RQ1 (κ = 0.82) and moderately well on Table 1 (κ = 0.63), where it passes some failed edits.
+
+## Repository layout
+
+```
+ldb/
+  editor.py            LDBEditor / EditParams / EditState: generation, inversion, caching of Z_r and Z_b, brush edits, layer chaining
+  baselines.py         BLD (same backbone) and full_regen (the regenerate-everything reference in RQ3)
+  brushnet_baseline.py BrushNet (same backbone; code from IOPaint, Apache-2.0, see brushnet_src/LICENSE)
+  metrics.py           CS / CS-L / CS-D / background LPIPS and PSNR / CLIP margin
+  vlm_judge.py         edit success judge (Qwen2.5-VL-7B)
+  pie_bench.py         PIE-Bench loader and fixed splits (tune 20 / pilot 60 / final 620)
+  datasets.py          dataset entry point (pie; toy is only for testing scripts)
+scripts/
+  demo_layers.py       layer demo
+  tune_alpha.py        choose α on the tune split
+  run_table1.py        Table 1: LDB vs BLD vs BrushNet
+  run_rq1.py           RQ1: n × α × task type
+  judge_vlm.py         add VLM judgments to any results CSV
+  review_server.py     local review page: compare source and edit, filter, label by hand (saved to results/human_labels.csv); blind mode computes κ
+  summarize_table1.py  summarize Table 1
+  analyze_rq1.py       RQ1 tables, heatmaps and statistical tests
+  select_adaptive_n.py choose (n, α) per task group on the RQ1 pilot
+  clip_b_metrics.py    CS with CLIP ViT-B/16 (same scale as the paper)
+  quality_metrics.py   ImageReward, HPS v2, aesthetic score (runs in .venv_metrics)
+  report_table1.py     Table 1 side by side with the paper
+  judge_agreement.py   human labels vs automated judges (κ)
+  run_all.sh, run_final.sh  GPU queue for all Table 1 and RQ1 experiments
+  make_report.py       collect results/ into reports/
+  run_layered.sh       run the RQ2 and RQ3 experiments
+  recompute_layered.sh rebuild the RQ2 and RQ3 tables and figures from saved scores
+tests/                 32 tests (docs/TESTS.md)
+docs/
+  API.md               interface, layer semantics, timing fields, recommended parameters
+  IMPLEMENTATION_NOTES.md  choices where the paper is unclear, baseline and metric definitions, VLM calibration
+  TESTS.md             what each test verifies, with measured values
+  EXPERIMENTS.md       steps, settings and actual cost of the Table 1 and RQ1 experiments
+layered/               layer system, editor UI, MagicBrush loader, and the RQ2/RQ3 cases, scripts and tests
+reports_layered/       RQ2 and RQ3 results: report, data CSVs, tables, figures
+reports/               Table 1 and RQ1 results: data CSVs, tables, figures, example images (tracked in git)
+data/                  datasets (not in git)
+out/, results/         raw outputs and all images (not in git, can be regenerated; index in reports/README.md)
+```

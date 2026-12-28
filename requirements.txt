@@ -20,4 +20,4 @@ pytest==9.2.0
 matplotlib==3.11.2
 tabulate==0.10.0
 qwen-vl-utils==0.0.14
-gradio==6.17.3            # 給 B 組做編輯器 UI 用（A 組沒用到）
+gradio==6.17.3            # 編輯器 UI 用（核心沒用到）

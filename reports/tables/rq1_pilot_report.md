@@ -44,7 +44,7 @@ items: 30  rows: 750  groups: attribute=18, object=6, structural=6
 | ('structural', 18) |                0.5   |         0.5  |
 | ('structural', 23) |                0.667 |         0.25 |
 
-![success heatmap](heatmap_success.png)
+![success heatmap](../fig/rq1_pilot_heatmap_success.png)
 
 ## Per-item sensitivity
 

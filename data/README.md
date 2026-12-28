@@ -2,7 +2,7 @@
 
 這個資料夾不進 git（資料不能公開再散布）。
 
-## PIE-Bench（A 組）
+## PIE-Bench（單次編輯）
 
 ```
 data/PIE-Bench/
@@ -42,6 +42,6 @@ python -c "from ldb.pie_bench import PIEBench; d=PIEBench(); print(len(d), {k: l
 # 700 {'tune': 20, 'pilot': 60, 'final': 620}
 ```
 
-## MagicBrush（B 組）
+## MagicBrush（多圖層編輯）
 
 放在 `data/MagicBrush/`。

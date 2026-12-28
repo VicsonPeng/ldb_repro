@@ -1,6 +1,6 @@
-"""Collect Group A's final numbers, figures and example images into reports/ (tracked in git; results/ is not).
+"""Collect the final single-edit numbers, figures and example images into reports/ (tracked in git; results/ is not).
 
-  python scripts/make_report_a.py            # needs results/ from run_all_a.sh + run_final_a.sh
+  python scripts/make_report.py            # needs results/ from run_all.sh + run_final.sh
 
 Writes
   reports/data/       every per-image CSV (rows.csv / grid.csv), human labels, chosen alpha / per-group n

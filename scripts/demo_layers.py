@@ -1,4 +1,4 @@
-"""API demo for Group B (slide 2 / slide 14 scenario): beach -> L1 boat -> L2 rocks -> hide L1 -> rebuild L2.
+"""Layer API demo: beach -> L1 boat -> L2 rocks -> hide L1 -> rebuild L2.
 
   python scripts/demo_layers.py            -> out/demo_layers/*.png + timings printed
 Shows the three things the layer system needs from the core: per-layer cached states, sequential application,

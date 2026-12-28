@@ -1,8 +1,8 @@
-# A 組最終結果（2026-12-13 完成）
+# 單次編輯結果：Table 1 與 RQ1（2026-12-13 完成）
 
-這個資料夾收齊了 A 組所有實驗的**數據、統計表、圖表和範例圖**，會進 git。原始輸出在 `results/`（約 3 GB，不進 git），每張圖片的路徑都記錄在 `reports/data/` 的 CSV 裡（`img`、`src_img` 欄位，從 repo 根目錄算起的相對路徑）。
+這個資料夾收齊了單次編輯所有實驗的**數據、統計表、圖表和範例圖**，會進 git。原始輸出在 `results/`（約 3 GB，不進 git），每張圖片的路徑都記錄在 `reports/data/` 的 CSV 裡（`img`、`src_img` 欄位，從 repo 根目錄算起的相對路徑）。
 
-整個資料夾由 `python scripts/make_report_a.py` 從 `results/` 重新產生；實驗本身怎麼跑見 [docs/EXPERIMENTS_A.md](../docs/EXPERIMENTS_A.md)。
+整個資料夾由 `python scripts/make_report.py` 從 `results/` 重新產生；實驗本身怎麼跑見 [docs/EXPERIMENTS.md](../docs/EXPERIMENTS.md)。
 
 ## 1. 結論
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Group A final steps (after scripts/run_all_a.sh): adaptive-n Table 1 row, ViT-B CLIP, IR/HPS/AS, final report.
-#   nohup setsid bash scripts/run_final_a.sh > logs/final.log 2>&1 &
+# Final single-edit steps (after scripts/run_all.sh): adaptive-n Table 1 row, ViT-B CLIP, IR/HPS/AS, final report.
+#   nohup setsid bash scripts/run_final.sh > logs/final.log 2>&1 &
 cd "$(dirname "$0")/.." || exit 1
 PY=.conda/bin/python
 mkdir -p logs
@@ -39,7 +39,7 @@ run() {        # $1 = job name, $2 = MiB needed, rest = command
 
 after() { while [ ! -f "logs/done_$1" ]; do sleep 60; done; }
 # IR / HPS / AS model files (~2.7 GB) and HPS's HF cache. Default ~/.cache; set METRIC_CACHE to another disk if /home is full:
-#   METRIC_CACHE=/some/disk/models nohup setsid bash scripts/run_final_a.sh > logs/final.log 2>&1 &
+#   METRIC_CACHE=/some/disk/models nohup setsid bash scripts/run_final.sh > logs/final.log 2>&1 &
 if [ -n "$METRIC_CACHE" ]; then MPY="env HF_HOME=$METRIC_CACHE/hf IR_CACHE=$METRIC_CACHE/ImageReward .venv_metrics/bin/python"
 else MPY=.venv_metrics/bin/python; fi
 J=10500; OFF="--max-gpu-gb 9"
@@ -62,5 +62,5 @@ done
 # 3. combined report next to the paper's numbers
 run report_table1 0 $PY scripts/report_table1.py
 run judge_agreement 0 $PY scripts/judge_agreement.py
-run report_a 0 $PY scripts/make_report_a.py
+run report 0 $PY scripts/make_report.py
 echo "$(date '+%F %T') FINAL DONE"

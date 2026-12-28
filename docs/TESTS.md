@@ -61,7 +61,7 @@ CUDA_VISIBLE_DEVICES=1 python -m pytest tests/test_8_vlm_judge.py -s -p no:cache
 - **BrushNet 分支有作用：** conditioning scale 1 對 0 的輸出相差 59.6/255。
 - **BrushNet 背景：** 不做像素貼回時，遠處漂移 8.8/255。這是 BrushNet 本身的特性，論文 Table 1 裡 BN 的 LPIPS 也最差。開了 `blend=True` 之後，遮罩外完全不變。
 
-## [7] 圖層 API（`test_7_layers_api.py`），也就是 B 組依賴的語意
+## [7] 圖層 API（`test_7_layers_api.py`），也就是圖層系統依賴的語意
 
 - **可重現：** 同樣的參數和 seed，輸出完全相同。
 - **`apply_layers`：** 結果和手動一層一層串接完全相同。
@@ -77,7 +77,7 @@ CUDA_VISIBLE_DEVICES=1 python -m pytest tests/test_8_vlm_judge.py -s -p no:cache
 | 沒有改變 | 0.37 |
 | 碎片（confetti） | 0.34–0.37 |
 
-排序正確，但成功案例只是剛好過 0.5，**邊際很窄**。所以門檻 0.5 要先在 tune split 上用人工標註校準，再正式使用，見 EXPERIMENTS_A.md 第 5 節。
+排序正確，但成功案例只是剛好過 0.5，**邊際很窄**。所以門檻 0.5 要先在 tune split 上用人工標註校準，再正式使用，見 EXPERIMENTS.md 第 5 節。
 
 ## 測試過程中發現並記錄的事
 

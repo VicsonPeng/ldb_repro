@@ -1,6 +1,6 @@
-# LDB 核心 API（A 組 → B 組）
+# LDB 核心 API
 
-這份文件說明 B 組在圖層系統、編輯器和 RQ2／RQ3 實驗中要呼叫的介面。程式碼在 `ldb/editor.py`，全部經過 `tests/` 的測試驗證（說明見 `docs/TESTS.md`）。
+這份文件說明圖層系統、編輯器和 RQ2／RQ3 實驗中要呼叫的介面。程式碼在 `ldb/editor.py`，全部經過 `tests/` 的測試驗證（說明見 `docs/TESTS.md`）。
 
 ## 1. 環境
 
@@ -82,7 +82,7 @@ out.image.save("boat.png"); print(out.info["sec"])
 
 `ldb/baselines.py` 另外提供 `full_regen(ed, state, prompt)`，也就是不用快取、從 Z_0 重新生成，給 RQ3 當「全部重算」的對照。
 
-## 4. 圖層語意，以及 B 組建議的實作方式
+## 4. 圖層語意與實作方式
 
 - **疊加方式：** 第 k 層編輯的是第 k−1 層的輸出（論文 Eq. 2）。`apply_layers` 就是這個迴圈。
 - **建議的資料結構：** 保存 `layers: list[EditParams]`、`visible: list[bool]`，以及 `states[k]`（第 k 個可見圖層之後的 state）。

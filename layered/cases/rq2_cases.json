@@ -1,0 +1,683 @@
+{
+ "version": 1,
+ "status": "frozen 2026-12-14",
+ "dataset": "MagicBrush test, turns 1 and 2",
+ "order": "case_candidates.py --seed 0 --separate 30",
+ "rules": {
+  "removal": "turn 1 or 2 removes something or asks for an empty scene; the method has no prompt for that",
+  "pose": "turn 1 or 2 changes a pose, action, expression or open/closed state, not a visible object or attribute",
+  "depends": "turn 2 only makes sense if turn 1 is present, so hiding layer 1 leaves layer 2 undefined",
+  "covers": "mask 2 replaces most of layer 1, so there is nothing left of it to preserve",
+  "mask": "the mask does not cover what the instruction names",
+  "small": "a mask covers less than 2% of the image",
+  "same": "both turns add the same thing, so a removed layer 1 cannot be told from layer 2"
+ },
+ "cases": [
+  {
+   "no": 1,
+   "id": "349302",
+   "kind": "overlap",
+   "iou": 0.355,
+   "source": "The two giraffes are standing in the dirt.",
+   "turn1": "Change one of the giraffes to a monkey",
+   "turn2": "Have there be a parked car nearby",
+   "orig1": "a giraffe standing in the dirt",
+   "layer1": "a monkey standing in the dirt",
+   "layer1_revised": "a zebra standing in the dirt",
+   "orig2": "a dirt field with trees behind it",
+   "layer2": "a car parked on the dirt"
+  },
+  {
+   "no": 2,
+   "id": "254004",
+   "kind": "overlap",
+   "iou": 0.123,
+   "source": "Baggage handlers are an airport loading luggage onto a plane.",
+   "turn1": "turn the luggage into a crate",
+   "turn2": "add men in suits",
+   "orig1": "airport workers loading luggage",
+   "layer1": "a large wooden crate",
+   "layer1_revised": "a large blue metal container",
+   "orig2": "an airport worker on the tarmac",
+   "layer2": "men in black suits standing on the tarmac"
+  },
+  {
+   "no": 6,
+   "id": "490443",
+   "kind": "overlap",
+   "iou": 0.119,
+   "source": "A chair and umbrella on a sandy beach.",
+   "turn1": "Can we have the ocean on the background?",
+   "turn2": "Put a car on the beach.",
+   "orig1": "a rocky hillside behind a beach",
+   "layer1": "ocean waves behind a sandy beach",
+   "layer1_revised": "green palm trees behind a sandy beach",
+   "orig2": "a beach umbrella and a chair on the sand",
+   "layer2": "a car parked on the sand"
+  },
+  {
+   "no": 7,
+   "id": "110327",
+   "kind": "overlap",
+   "iou": 0.302,
+   "source": "A food entree is served in a container with a side.",
+   "turn1": "put carrots on the styrofoam tray",
+   "turn2": "put money in the styrofoam tray",
+   "orig1": "french fries in a styrofoam tray",
+   "layer1": "carrots in a styrofoam tray",
+   "layer1_revised": "strawberries in a styrofoam tray",
+   "orig2": "french fries in a styrofoam tray",
+   "layer2": "dollar bills in a styrofoam tray"
+  },
+  {
+   "no": 9,
+   "id": "127517",
+   "kind": "overlap",
+   "iou": 0.279,
+   "source": "A row of surfboards sticking out of the sand sitting next to each other.",
+   "turn1": "Add the legs of a lifeguard stand.",
+   "turn2": "Put a seagull on the beach.",
+   "orig1": "surfboards standing in the sand",
+   "layer1": "wooden legs of a lifeguard stand on the beach",
+   "layer1_revised": "a palm tree on the beach",
+   "orig2": "sand and the bottom of a surfboard",
+   "layer2": "a seagull standing on the beach"
+  },
+  {
+   "no": 10,
+   "id": "197656",
+   "kind": "overlap",
+   "iou": 0.225,
+   "source": "Several train tracks with a train on one of them.",
+   "turn1": "turn the train into a black bullet train",
+   "turn2": "put buildings in the background of the image",
+   "orig1": "a white and blue train",
+   "layer1": "a black bullet train",
+   "layer1_revised": "a red steam train",
+   "orig2": "green trees behind a train",
+   "layer2": "office buildings behind a train"
+  },
+  {
+   "no": 14,
+   "id": "116746",
+   "kind": "overlap",
+   "iou": 0.339,
+   "source": "A parking meter sitting next to a patch of grass.",
+   "turn1": "change the fence to a parking lot.",
+   "turn2": "have a person lean on  the machine",
+   "orig1": "a fence and grass behind a machine",
+   "layer1": "a parking lot with cars behind a machine",
+   "layer1_revised": "a snowy field behind a machine",
+   "orig2": "a fence and grass next to a machine",
+   "layer2": "a person in a blue jacket leaning on a machine"
+  },
+  {
+   "no": 15,
+   "id": "540100",
+   "kind": "overlap",
+   "iou": 0.235,
+   "source": "Broccoli and cheese over chicken on a plate.",
+   "turn1": "change the chicken, broccoli and cheese into rice",
+   "turn2": "let the bowl be yellow",
+   "orig1": "broccoli, chicken and cheese on a plate",
+   "layer1": "white rice on a plate",
+   "layer1_revised": "spaghetti with tomato sauce on a plate",
+   "orig2": "a white plate with a blue pattern",
+   "layer2": "a yellow plate"
+  },
+  {
+   "no": 19,
+   "id": "232489",
+   "kind": "overlap",
+   "iou": 0.196,
+   "source": "A paper plate that has two pieces of pizza on it.",
+   "turn1": "Make the plate ceramic.",
+   "turn2": "Replace the pizza with a sandwich.",
+   "orig1": "a white paper plate",
+   "layer1": "a shiny blue ceramic plate",
+   "layer1_revised": "a round wooden board",
+   "orig2": "slices of pizza",
+   "layer2": "a sandwich with vegetables"
+  },
+  {
+   "no": 21,
+   "id": "398772",
+   "kind": "overlap",
+   "iou": 0.124,
+   "source": "A bed with a tray on top sits in a room with a fridge.",
+   "turn1": "change the chair into a wheel chair.",
+   "turn2": "make the bed look like a hospital bed",
+   "orig1": "a patterned chair next to a bed",
+   "layer1": "a wheelchair next to a bed",
+   "layer1_revised": "a wooden rocking chair next to a bed",
+   "orig2": "a metal bunk bed",
+   "layer2": "a white hospital bed"
+  },
+  {
+   "no": 24,
+   "id": "214028",
+   "kind": "overlap",
+   "iou": 0.253,
+   "source": "A bedrooom has a bed that has not been made up.",
+   "turn1": "The bed should be blue.",
+   "turn2": "Can we have a television?",
+   "orig1": "a bed with polka dot sheets",
+   "layer1": "a bed with a solid blue blanket",
+   "layer1_revised": "a bed with a bright red blanket",
+   "orig2": "a wooden nightstand next to a bed",
+   "layer2": "a television on a stand in a bedroom"
+  },
+  {
+   "no": 26,
+   "id": "403028",
+   "kind": "overlap",
+   "iou": 0.152,
+   "source": "A kitchen with a sink on one side and a refrigerator, stove, microwave, and oven on the other side.",
+   "turn1": "Have there be a pizza on the counter",
+   "turn2": "Have there be a bottle of soda on the counter",
+   "orig1": "an empty kitchen counter",
+   "layer1": "a pizza on a kitchen counter",
+   "layer1_revised": "a bowl of fruit on a kitchen counter",
+   "orig2": "a kitchen counter next to a stove",
+   "layer2": "a bottle of soda on a kitchen counter"
+  },
+  {
+   "no": 27,
+   "id": "103966",
+   "kind": "overlap",
+   "iou": 0.148,
+   "source": "A metal bench with tennis racquets sitting on top of them.",
+   "turn1": "replace the tennis rackets with a shovel",
+   "turn2": "change the bench into a wooden pew",
+   "orig1": "a tennis racket leaning on a bench",
+   "layer1": "a shovel leaning on a bench",
+   "layer1_revised": "an acoustic guitar leaning on a bench",
+   "orig2": "a white metal bench",
+   "layer2": "a brown wooden pew"
+  },
+  {
+   "no": 28,
+   "id": "507958",
+   "kind": "overlap",
+   "iou": 0.177,
+   "source": "A kitchen with oak cabinetry  and white appliances",
+   "turn1": "paint the cabinets",
+   "turn2": "add butterflies",
+   "orig1": "brown oak kitchen cabinets",
+   "layer1": "yellow painted kitchen cabinets",
+   "layer1_revised": "dark blue painted kitchen cabinets",
+   "orig2": "a kitchen counter with a cutting board",
+   "layer2": "colorful butterflies in a kitchen"
+  },
+  {
+   "no": 29,
+   "id": "182496",
+   "kind": "overlap",
+   "iou": 0.228,
+   "source": "Foot long hotdogs on a piece of bread smothered in baked beans and cheese",
+   "turn1": "Top the hot dogs with ice cream",
+   "turn2": "add a cherry on top",
+   "orig1": "hot dogs covered with beans and cheese",
+   "layer1": "scoops of vanilla ice cream on hot dogs",
+   "layer1_revised": "green lettuce and tomato slices on hot dogs",
+   "orig2": "shredded cheese on hot dogs",
+   "layer2": "a red cherry on top of food"
+  },
+  {
+   "no": 32,
+   "id": "498463",
+   "kind": "overlap",
+   "iou": 0.278,
+   "source": "A metallic refrigerator freezer sitting in a kitchen.",
+   "turn1": "The refrigerator could be white.",
+   "turn2": "We could add some stickers to the refrigerator.",
+   "orig1": "a stainless steel refrigerator",
+   "layer1": "a white refrigerator",
+   "layer1_revised": "a red refrigerator",
+   "orig2": "a plain refrigerator door",
+   "layer2": "colorful stickers on a refrigerator door"
+  },
+  {
+   "no": 34,
+   "id": "446522",
+   "kind": "overlap",
+   "iou": 0.136,
+   "source": "A dog sitting on a chair underneath a painting.",
+   "turn1": "add the dinning room in the background",
+   "turn2": "Add a cat beside the dog.",
+   "orig1": "a painting on a plain wall",
+   "layer1": "a dining room with a table and chairs",
+   "layer1_revised": "a library with bookshelves",
+   "orig2": "a plain wall next to a chair",
+   "layer2": "a cat sitting next to a dog"
+  },
+  {
+   "no": 35,
+   "id": "581632",
+   "kind": "overlap",
+   "iou": 0.144,
+   "source": "A bar filled with lots of bottles of alcohol.",
+   "turn1": "change from a bar to a laboratory",
+   "turn2": "put a chalkboard by the clock",
+   "orig1": "a dark wooden bar counter",
+   "layer1": "a laboratory bench with glass flasks",
+   "layer1_revised": "a flower shop counter with bouquets",
+   "orig2": "a bar wall with a clock",
+   "layer2": "a green chalkboard on a wall with a clock"
+  },
+  {
+   "no": 41,
+   "id": "174896",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A laptop is open and there is a variety of food and drink laid out in front of it.",
+   "turn1": "replace the laptop with a microwave",
+   "turn2": "add a bowl of tomato soup",
+   "orig1": "an open laptop computer",
+   "layer1": "a white microwave oven",
+   "layer1_revised": "a vintage radio",
+   "orig2": "a bowl of green salad",
+   "layer2": "a bowl of tomato soup"
+  },
+  {
+   "no": 42,
+   "id": "257558",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "several stuffed teddy bears hanging from the ceiling",
+   "turn1": "add a grizzly bear near the stuffed bear",
+   "turn2": "add a big star on the xmas tree",
+   "orig1": "a dark ceiling above teddy bears",
+   "layer1": "a brown grizzly bear",
+   "layer1_revised": "a large red balloon",
+   "orig2": "a decorated christmas tree",
+   "layer2": "a big gold star on a christmas tree"
+  },
+  {
+   "no": 43,
+   "id": "343849",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "An open laptop computer sitting on top of a desk.",
+   "turn1": "let the laptop have a green web page",
+   "turn2": "replace the notebook with a binder",
+   "orig1": "a laptop screen showing a web page",
+   "layer1": "a laptop screen showing a green web page",
+   "layer1_revised": "a laptop screen showing a photo of a sunset",
+   "orig2": "a striped notebook on a desk",
+   "layer2": "a ring binder on a desk"
+  },
+  {
+   "no": 44,
+   "id": "77444",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "An assortment of colorful baked goods on a table.",
+   "turn1": "replace donuts with canapes",
+   "turn2": "add a cup of tea",
+   "orig1": "donuts in a black tray",
+   "layer1": "canapes in a black tray",
+   "layer1_revised": "sushi rolls in a black tray",
+   "orig2": "an empty white table",
+   "layer2": "a cup of tea on a white table"
+  },
+  {
+   "no": 46,
+   "id": "570951",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "Two cooks are preparing food in a restaurant kitchen.",
+   "turn1": "give the man a cowboy hat",
+   "turn2": "put a witch hat in the woman",
+   "orig1": "a man with brown hair cooking",
+   "layer1": "a man wearing a cowboy hat",
+   "layer1_revised": "a man wearing a white chef hat",
+   "orig2": "a woman with dark hair in a kitchen",
+   "layer2": "a woman wearing a black witch hat"
+  },
+  {
+   "no": 48,
+   "id": "88759",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A kitchen with a sink, washing machine, multiple cleaning supplies and shelves in it.",
+   "turn1": "put a oven on the kitchen",
+   "turn2": "put a watermelon on the kitchen",
+   "orig1": "an empty space under a kitchen counter",
+   "layer1": "an oven under a kitchen counter",
+   "layer1_revised": "wooden drawers under a kitchen counter",
+   "orig2": "a basket on a kitchen counter",
+   "layer2": "a watermelon on a kitchen counter"
+  },
+  {
+   "no": 49,
+   "id": "482775",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "Four plates filled with food on top of a table.",
+   "turn1": "Put a cake on the plate.",
+   "turn2": "Can we have a glass of juice next to the plate?",
+   "orig1": "fried rice on a white plate",
+   "layer1": "a slice of cake on a white plate",
+   "layer1_revised": "a green salad on a white plate",
+   "orig2": "a pan of food on a table",
+   "layer2": "a glass of orange juice on a table"
+  },
+  {
+   "no": 50,
+   "id": "286656",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A cow drinking milk from baby bottle with an orange top.",
+   "turn1": "turn the bottle into a syringe",
+   "turn2": "make the bucket blue",
+   "orig1": "a baby bottle held by a hand",
+   "layer1": "a large syringe held by a hand",
+   "layer1_revised": "an orange carrot held by a hand",
+   "orig2": "a pink bucket",
+   "layer2": "a blue bucket"
+  },
+  {
+   "no": 52,
+   "id": "512854",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A man playing a game with a remote controller.",
+   "turn1": "make the man hold a trophy",
+   "turn2": "let the man be dressed in a Halloween costume",
+   "orig1": "a hand holding a white game controller",
+   "layer1": "a hand holding a gold trophy",
+   "layer1_revised": "a hand holding a red balloon",
+   "orig2": "a man in a red shirt and jeans",
+   "layer2": "a man in a skeleton Halloween costume"
+  },
+  {
+   "no": 54,
+   "id": "573448",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A metal blender sitting next to a red plastic bowl.",
+   "turn1": "let the red bowl contain dessert",
+   "turn2": "let the blender contain vegetables",
+   "orig1": "an empty red bowl",
+   "layer1": "a red bowl full of ice cream",
+   "layer1_revised": "a red bowl full of green apples",
+   "orig2": "an empty glass blender",
+   "layer2": "a glass blender full of vegetables"
+  },
+  {
+   "no": 55,
+   "id": "118209",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "a couple of horse that are next to a fence",
+   "turn1": "put saddles on the horses",
+   "turn2": "give the horses shoes",
+   "orig1": "the bare back of a brown horse",
+   "layer1": "a brown horse with a leather saddle",
+   "layer1_revised": "a brown horse covered with a blue blanket",
+   "orig2": "horse hooves on grass",
+   "layer2": "horse hooves with metal horseshoes"
+  },
+  {
+   "no": 56,
+   "id": "327702",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "Woman and infant son hand feeding giraffe at zoo",
+   "turn1": "replace the child with a bag",
+   "turn2": "let the woman feed a tiger",
+   "orig1": "a small child held by a woman",
+   "layer1": "a large leather bag held by a woman",
+   "layer1_revised": "a brown teddy bear held by a woman",
+   "orig2": "the head of a giraffe",
+   "layer2": "the head of a tiger"
+  },
+  {
+   "no": 60,
+   "id": "322574",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A sandwich sitting on top of a pile of fries.",
+   "turn1": "Add a soda can in the back",
+   "turn2": "Add some mustard over the hot dog",
+   "orig1": "a clear plastic bowl",
+   "layer1": "a red soda can",
+   "layer1_revised": "a blue coffee mug",
+   "orig2": "a plain hot dog bun",
+   "layer2": "a hot dog with yellow mustard"
+  },
+  {
+   "no": 61,
+   "id": "457572",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A girl lays on a bed next to her glasses looking in the mirror",
+   "turn1": "change the glasses into sunglasses",
+   "turn2": "add a champagne bottle on the bed",
+   "orig1": "eyeglasses on a bed",
+   "layer1": "dark sunglasses on a bed",
+   "layer1_revised": "a red book on a bed",
+   "orig2": "a beige bed sheet",
+   "layer2": "a champagne bottle on a bed"
+  },
+  {
+   "no": 64,
+   "id": "376990",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A hand holds a hot dog while a little girl stands near.",
+   "turn1": "Replace the hot dog with a sandwich.",
+   "turn2": "Replace the girl's beanie with a helmet.",
+   "orig1": "a hot dog with onions",
+   "layer1": "a ham and lettuce sandwich",
+   "layer1_revised": "a chocolate ice cream cone",
+   "orig2": "a girl wearing a polka dot beanie",
+   "layer2": "a girl wearing a white helmet"
+  },
+  {
+   "no": 65,
+   "id": "407574",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A green stand holding several bananas for sale.",
+   "turn1": "Add a person to the left of the bananas.",
+   "turn2": "Change the unripe bananas on the top to ripe.",
+   "orig1": "a street behind a fruit stand",
+   "layer1": "a person standing next to a fruit stand",
+   "layer1_revised": "a red bicycle next to a fruit stand",
+   "orig2": "unripe green bananas",
+   "layer2": "ripe yellow bananas"
+  },
+  {
+   "no": 69,
+   "id": "237041",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "A snowboard is left vacant in view of large snow capped mountains.",
+   "turn1": "Add a gorilla going by",
+   "turn2": "Add lightening bolts in the sky.",
+   "orig1": "a snowy slope",
+   "layer1": "a gorilla walking on a snowy slope",
+   "layer1_revised": "a wooden cabin on a snowy slope",
+   "orig2": "a gray cloudy sky over mountains",
+   "layer2": "lightning bolts in the sky over mountains"
+  }
+ ],
+ "excluded": [
+  {
+   "no": 3,
+   "id": "271402",
+   "reason": "removal"
+  },
+  {
+   "no": 4,
+   "id": "43917",
+   "reason": "removal"
+  },
+  {
+   "no": 5,
+   "id": "499598",
+   "reason": "mask"
+  },
+  {
+   "no": 8,
+   "id": "522782",
+   "reason": "removal"
+  },
+  {
+   "no": 11,
+   "id": "308332",
+   "reason": "depends"
+  },
+  {
+   "no": 12,
+   "id": "204777",
+   "reason": "pose"
+  },
+  {
+   "no": 13,
+   "id": "531277",
+   "reason": "depends"
+  },
+  {
+   "no": 16,
+   "id": "439602",
+   "reason": "removal"
+  },
+  {
+   "no": 17,
+   "id": "436284",
+   "reason": "depends"
+  },
+  {
+   "no": 18,
+   "id": "385026",
+   "reason": "covers"
+  },
+  {
+   "no": 20,
+   "id": "232025",
+   "reason": "pose"
+  },
+  {
+   "no": 22,
+   "id": "483348",
+   "reason": "pose"
+  },
+  {
+   "no": 23,
+   "id": "377212",
+   "reason": "depends"
+  },
+  {
+   "no": 25,
+   "id": "440336",
+   "reason": "covers"
+  },
+  {
+   "no": 30,
+   "id": "392991",
+   "reason": "removal"
+  },
+  {
+   "no": 31,
+   "id": "160864",
+   "reason": "mask"
+  },
+  {
+   "no": 33,
+   "id": "360449",
+   "reason": "removal"
+  },
+  {
+   "no": 36,
+   "id": "405249",
+   "reason": "removal"
+  },
+  {
+   "no": 38,
+   "id": "182673",
+   "reason": "depends"
+  },
+  {
+   "no": 40,
+   "id": "147545",
+   "reason": "depends"
+  },
+  {
+   "no": 45,
+   "id": "438876",
+   "reason": "small"
+  },
+  {
+   "no": 47,
+   "id": "433334",
+   "reason": "pose"
+  },
+  {
+   "no": 51,
+   "id": "393254",
+   "reason": "removal"
+  },
+  {
+   "no": 53,
+   "id": "352290",
+   "reason": "small"
+  },
+  {
+   "no": 57,
+   "id": "300994",
+   "reason": "small"
+  },
+  {
+   "no": 58,
+   "id": "37662",
+   "reason": "removal"
+  },
+  {
+   "no": 59,
+   "id": "148634",
+   "reason": "pose"
+  },
+  {
+   "no": 62,
+   "id": "229171",
+   "reason": "same"
+  },
+  {
+   "no": 63,
+   "id": "419974",
+   "reason": "small"
+  },
+  {
+   "no": 66,
+   "id": "360805",
+   "reason": "pose"
+  },
+  {
+   "no": 67,
+   "id": "409050",
+   "reason": "removal"
+  },
+  {
+   "no": 68,
+   "id": "460929",
+   "reason": "removal"
+  }
+ ],
+ "reserve": [
+  {
+   "no": 37,
+   "id": "476810"
+  },
+  {
+   "no": 39,
+   "id": "298318"
+  },
+  {
+   "no": 70,
+   "id": "434222"
+  }
+ ]
+}

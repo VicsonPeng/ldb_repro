@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Group A experiment queue.  Two lanes run in parallel and each waits for a GPU with enough free memory
+# Single-edit experiment queue (Table 1 and RQ1).  Two lanes run in parallel and each waits for a GPU with enough free memory
 # (the GPUs are shared with other users):
 #   edit lane : Table 1 pilot -> RQ1 pilot -> Table 1 final -> RQ1 final         (~8 GB)
 #   judge lane: VLM judge + summaries, each job starts after its edit job is done  (~18 GB)
 # All python scripts are resumable, so re-running this file after an interruption continues where it stopped.
-#   nohup bash scripts/run_all_a.sh > logs/queue.log 2>&1 &
+#   nohup bash scripts/run_all.sh > logs/queue.log 2>&1 &
 cd "$(dirname "$0")/.." || exit 1
 PY=.conda/bin/python
 mkdir -p logs

@@ -36,7 +36,7 @@
 | 6 | Algorithm 1 寫 DM(Z′_i, P′, i, **S′**)，把 seed 傳給去噪 | DDIM eta = 0（新增 `eta` 參數可以切換） | 有歧義。**已實測（tune 20 筆，`results/eta_check/`）：** n = 8 改用 eta = 1 時，碎片稍微減少，CS_L 從 20.8 升到 21.9；但貓還是沒變老虎、魚也沒變鯊魚，n = 8 依然改不動。這個假設救不了 n = 8，所以預設維持 eta = 0 |
 | 7 | Z′₀ ~ N(0, σ²I) 的 σ 沒有定義 | σ = 1 | 可容忍。σ 只是 α 的整體倍率，我們會在 tune split 上掃 α |
 | 8 | CFG scale 沒寫 | 7.5 | 論文沒寫，只能用慣例值 |
-| 9 | Table 1 的 LDB 用 n = 8；user study「n = 5」 | n = 8 時在 PIE-Bench 真實圖片上幾乎改不動；n = 13–18 才有效 | **重現差異**，見 EXPERIMENTS_A.md。論文自己的 r ablation 也說 r = 12（n = 13）的 HPS 最好 |
+| 9 | Table 1 的 LDB 用 n = 8；user study「n = 5」 | n = 8 時在 PIE-Bench 真實圖片上幾乎改不動；n = 13–18 才有效 | **重現差異**，見 EXPERIMENTS.md。論文自己的 r ablation 也說 r = 12（n = 13）的 HPS 最好 |
 | 10 | PIE-Bench 的 PSNR 是 172–185 | 我們用標準算法，約 40 | 論文的 PSNR 算法不標準，沒辦法照著算，**PSNR 不跟論文比**。LPIPS、CS、CS-L、CS-D 是標準算法，可以比 |
 | 11 | 每次編輯 0.25 s（n = 8，RTX 4090） | 0.23 s | 一致 |
 | 12 | 附錄的 PIE-Bench 範例圖，LDB 的編輯 prompt 標成短詞（"pig"、"leopard"、"a foggy day"），正好是 PIE-Bench `editing_prompt` 方括號內的字 | 預設用整句目標描述；`run_table1.py --prompt phrase` 改用方括號內的字 | **已實測（2026-12-14，pilot 60 張）：不是差異來源。** n = 8 成功率 0.067 → 0.067，n = 18 0.55 → 0.48。見 reports/tables/prompt_phrase_test.md |

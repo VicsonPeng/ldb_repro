@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>Layered Diffusion Brushes</title>
+<!-- Layout follows the LDB paper's editor (Fig. 8 of the supplementary material): generation section on top,
+     image canvas on the left, layer list on the right with the selected layer's controls expanded. -->
+<style>
+:root{--bg:#1e1f22;--pane:#2a2c30;--row:#303237;--line:#45484f;--text:#e8e8ea;--dim:#9ea3ab;--accent:#4f8dff;--field:#f4f5f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,"Noto Sans TC",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:#34373c;border:1px solid var(--line);border-radius:4px;padding:5px 10px;display:inline-flex;gap:6px;align-items:center;justify-content:center}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent)}
+input[type=text],input[type=number],select{background:var(--field);color:#111;border:1px solid #c9ccd2;border-radius:3px;padding:4px 7px;min-width:0}
+input[type=number]{width:110px;text-align:right}
+input[type=range]{accent-color:var(--accent);padding:0}
+output{min-width:3em;text-align:right;font-variant-numeric:tabular-nums;background:var(--field);color:#111;border-radius:3px;padding:2px 6px}
+svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+small{color:var(--dim);font-size:11px}
+.wrap{max-width:1320px;margin:auto;padding:10px 14px;display:grid;gap:10px}
+.panel{background:var(--pane);border:1px solid var(--line);border-radius:6px;padding:8px}
+.title{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;padding:2px 4px}
+.title b{font-size:15px}
+.prow{display:flex;align-items:center;gap:10px;background:var(--row);border:1px solid var(--line);border-radius:4px;padding:7px 10px;margin:5px 0}
+.prow .lab{display:flex;align-items:center;gap:8px;min-width:190px}
+.prow .ctl{margin-left:auto;display:flex;align-items:center;gap:6px}
+.prow .ctl.grow{flex:1;justify-content:flex-end}.prow .ctl.grow input[type=text]{flex:1;max-width:560px}
+.prow .ctl input[type=range]{width:min(320px,40vw)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.two button{padding:9px}
+main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1fr);gap:10px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+#view{position:relative;aspect-ratio:1;max-width:620px;margin:auto;background:#111;border-radius:4px;overflow:hidden;touch-action:none}
+#view img,#view canvas{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+#hint{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}.bar .sp{flex:1}
+#status{min-height:1.5em;color:var(--dim);margin-top:6px;font-variant-numeric:tabular-nums}#status.err{color:#ff8a80}
+.layer{background:var(--row);border:1px solid var(--line);border-radius:5px;margin:6px 0}
+.layer.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.head{display:flex;gap:8px;align-items:center;padding:6px 8px}
+.head .icon{background:none;border-color:transparent;padding:4px}
+.head canvas{width:34px;height:34px;background:#111;border-radius:3px;flex:none}
+.head .name{flex:1;min-width:0;background:none;border-color:transparent;flex-direction:column;gap:0;overflow:hidden}
+.head .name span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.off .name,.off canvas{opacity:.4}
+.badge{display:inline-block;font-size:11px;padding:0 5px;border-radius:3px;background:#5a4a1a;color:#ffd27a;margin-left:6px;vertical-align:1px}
+#invhint{grid-column:1/-1;display:flex;gap:8px;align-items:center;background:#3a3218;border:1px solid #6b5a22;color:#ffe2a0;border-radius:4px;padding:6px 8px;margin-top:4px;font-size:13px}
+#invhint span{flex:1}
+#form{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 14px;padding:2px 10px 10px}
+#form .f{display:flex;align-items:center;gap:8px;margin:6px 0}
+#form .f>label{display:flex;align-items:center;gap:7px;min-width:132px;line-height:1.15}
+#form .f>label small{display:block}
+#form .f .ctl{flex:1;display:flex;gap:6px;align-items:center;min-width:0}
+#form .f .ctl input[type=text]{flex:1}#form .f .ctl input[type=range]{flex:1;min-width:60px}
+#form .f .ctl input[type=number]{width:100%}#form select{width:100%}
+#form .wide{grid-column:1/-1}
+#maskrow[hidden]{display:none}
+button.on{background:var(--accent);border-color:var(--accent);color:#06142c}
+</style></head><body>
+<svg hidden><defs>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M17.9 17.9A10 10 0 0 1 12 19C5 19 1 12 1 12a18 18 0 0 1 5-5.9M9.9 5.2A9 9 0 0 1 12 5c7 0 11 7 11 7a18 18 0 0 1-2.2 3.2M1 1l22 22"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+<symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r=".8"/><circle cx="16" cy="16" r=".8"/><circle cx="12" cy="12" r=".8"/></symbol>
+<symbol id="i-recycle" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></symbol>
+<symbol id="i-steps" viewBox="0 0 24 24"><path d="M4 20h5v-5h5v-5h6"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/></symbol>
+<symbol id="i-brush" viewBox="0 0 24 24"><path d="M18 2l4 4-11 11-4-4zM7 13c-3 0-4 3-4 7 4 0 7-1 7-4"/></symbol>
+<symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></symbol>
+<symbol id="i-mask" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+</defs></svg>
+<div class="wrap">
+
+<section class="panel" aria-label="模型">
+  <div class="title"><b>Layered Diffusion Brushes</b><span>模型 <small>Model</small> Lykon/dreamshaper-7</span><span>排程器 <small>Scheduler</small> DDIM</span></div>
+</section>
+
+<section class="panel" aria-labelledby="genh">
+  <div class="title" id="genh"><b>生成或上傳圖片</b><small>Generate image or upload</small></div>
+  <form id="gen">
+    <div class="prow"><span class="lab"><svg><use href="#i-text"/></svg>圖片描述 <small>Prompt</small></span>
+      <span class="ctl grow"><input type="text" id="prompt" aria-label="圖片描述（英文）" value="photo of a beautiful beach with a palm tree, ocean, clear sky"></span></div>
+    <div class="prow"><span class="lab"><svg><use href="#i-spark"/></svg>種子 <small>Seed</small></span>
+      <span class="ctl"><button type="button" id="brand" title="隨機種子"><svg><use href="#i-dice"/></svg></button>
+        <button type="button" id="breuse" title="沿用上一次的種子"><svg><use href="#i-recycle"/></svg></button>
+        <input type="number" id="bseed" min="0" value="0" aria-label="種子"></span></div>
+    <div class="prow"><span class="lab"><svg><use href="#i-steps"/></svg>總步數 <small>Steps</small></span>
+      <span class="ctl"><small>固定，和實驗相同</small><input type="number" id="steps" value="25" disabled aria-label="總步數"></span></div>
+    <div class="prow"><span class="lab"><svg><use href="#i-scale"/></svg>引導強度 <small>Guidance Scale</small></span>
+      <span class="ctl"><input type="range" id="bguid" min="1" max="15" step="0.5" value="7.5" aria-label="引導強度"><output id="bguido">7.5</output></span></div>
+    <div class="two"><button id="genbtn"><svg><use href="#i-spark"/></svg>生成 <small>Generate</small></button>
+      <button type="button" id="up" title="用上面的描述當作反轉用的 prompt"><svg><use href="#i-upload"/></svg>上傳 <small>Upload</small></button></div>
+    <input type="file" id="file" accept="image/*" hidden>
+  </form>
+</section>
+
+<main>
+<section class="panel" aria-label="畫布">
+  <div id="view"><div id="hint">先生成或上傳一張圖</div><img id="img" alt="目前結果" hidden draggable="false"><canvas id="over" width="512" height="512"></canvas></div>
+  <div class="bar">
+    <button id="dl">下載圖片 <small>Save</small></button><button id="undo" title="Ctrl+Z">復原</button><button id="redo" title="Ctrl+Shift+Z">重做</button>
+    <label><input type="checkbox" id="showall"> 顯示所有遮罩</label><span class="sp"></span>
+    <input type="text" id="pname" placeholder="專案名稱" aria-label="專案名稱" style="width:120px"><button id="save">存專案</button>
+    <select id="plist" aria-label="已存專案"></select><button id="load">開啟</button>
+  </div>
+  <div id="status" role="status"></div>
+  <small id="tip">方框模式：在圖上點一下或拖曳，方框遮罩會跟著移動，拖曳時種子會自動加 1。自訂遮罩模式：用筆刷畫遮罩，在圖上滾動滾輪換種子。</small>
+</section>
+
+<section class="panel" aria-label="圖層">
+  <div class="two" style="margin:0"><button id="add"><svg><use href="#i-layers"/></svg>新增圖層 <small>Create New Layer</small></button>
+    <button id="clear"><svg><use href="#i-trash"/></svg>重設 <small>Reset</small></button></div>
+  <div id="layers"></div>
+  <div id="holder" hidden>
+  <form id="form">
+    <div class="f wide"><label for="f_prompt"><svg><use href="#i-text"/></svg><span>編輯 Prompt<small>Regen Prompt</small></span></label>
+      <span class="ctl"><input type="text" id="f_prompt" placeholder="英文，例如 a white sailing boat on the sea"></span></div>
+    <div>
+      <div class="f"><label for="f_negative_prompt"><svg><use href="#i-text"/></svg><span>反向 Prompt<small>Negative Prompt</small></span></label>
+        <span class="ctl"><input type="text" id="f_negative_prompt" placeholder="不要出現的內容"></span></div>
+      <div class="f"><label for="f_guidance"><svg><use href="#i-scale"/></svg><span>引導強度<small>Guidance Scale</small></span></label>
+        <span class="ctl"><input type="range" id="f_guidance" min="1" max="15" step="0.5"><output id="go"></output></span></div>
+      <div class="f"><label for="f_strength"><svg><use href="#i-brush"/></svg><span>筆刷強度 α<small>Brush Strength</small></span></label>
+        <span class="ctl"><input type="range" id="f_strength" min="0" max="1.5" step="0.05"><output id="so"></output></span></div>
+      <div class="f"><label for="size"><svg><use href="#i-circle"/></svg><span>筆刷大小<small>Brush Size</small></span></label>
+        <span class="ctl"><input type="range" id="size" min="16" max="384" step="8" value="128"><output id="sizeo"></output></span></div>
+      <div class="f"><label for="custom"><svg><use href="#i-mask"/></svg><span>自訂遮罩<small>Use Custom Mask</small></span></label>
+        <span class="ctl"><input type="checkbox" id="custom"></span></div>
+      <div class="f" id="maskrow" hidden><label></label><span class="ctl"><button type="button" data-mode="brush" class="on">筆刷</button>
+        <button type="button" data-mode="erase">橡皮擦</button><button type="button" id="clearmask">清除遮罩 <small>Clear Canvas</small></button></span></div>
+    </div>
+    <div>
+      <div class="f"><label for="f_seed"><svg><use href="#i-spark"/></svg><span>編輯種子<small>Regen Seed</small></span></label>
+        <span class="ctl"><button type="button" id="rand" title="隨機種子"><svg><use href="#i-dice"/></svg></button>
+          <button type="button" id="reuse" title="回到上一個種子"><svg><use href="#i-recycle"/></svg></button></span></div>
+      <div class="f"><label></label><span class="ctl"><input type="number" id="f_seed" min="0" aria-label="編輯種子"></span></div>
+      <div class="f"><label for="f_n"><svg><use href="#i-redo"/></svg><span>編輯步數 n<small>Regen Steps</small></span></label>
+        <span class="ctl"><select id="f_n"><option>4<option>8<option>13<option>18<option>23</select></span></div>
+    </div>
+    <div id="invhint" hidden><span>這一層從<b>反轉</b>的軌跡開始（上傳的照片，或和前面圖層重疊）。α 0.5 常常改不出來，建議約 1.0。</span>
+      <button type="button" id="alpha1">α 改成 1.0</button></div>
+  </form>
+  </div>
+</section>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id), over=$('over'), ctx=over.getContext('2d');
+let S={layers:[]}, sel=null, base=null, masks={}, cursor=null, dragging=false, last=null, brush='brush', prevSeed={}, prevBase=null;
+const cur=()=>S.layers.find(l=>l.id===sel);
+const mode=()=>$('custom').checked?brush:'box';
+const status=(t,err)=>{$('status').textContent=t;$('status').classList.toggle('err',!!err)};
+const blank=()=>{const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d',{willReadFrequently:true});x.fillRect(0,0,512,512);return c};
+const COLORS=['#ff4d4d','#3fa9ff','#4dd17a','#ffb02e','#c86bff','#00d1c1','#ff6fb5','#c5d94a'];
+const icon=n=>`<svg><use href="#i-${n}"/></svg>`;
+
+// ---- requests run one at a time; while one is running, updates of the same layer are merged so dragging never lags behind
+let queue=[], busy=false;
+function send(url,body,o={}){
+  return new Promise(done=>{
+    const p=queue[queue.length-1];
+    if(body.op==='update'&&p&&p.body.op==='update'&&p.body.id===body.id){
+      p.body={...p.body,...body,params:{...p.body.params,...body.params},record:p.body.record||body.record};p.done.push(done);
+    }else queue.push({url,body,o,done:[done]});
+    pump();
+  });
+}
+async function pump(){
+  if(busy||!queue.length)return; busy=true; const q=queue.shift(); if(q.o.wait)status(q.o.wait);
+  let ok=false;
+  try{
+    const form=q.body instanceof FormData;
+    const r=await fetch(q.url,{method:'POST',headers:form?{}:{'Content-Type':'application/json'},body:form?q.body:JSON.stringify(q.body)});
+    const j=await r.json().catch(()=>({detail:'伺服器錯誤，請看終端機訊息'}));
+    if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail));
+    if('image' in j)await apply(j,q.body); else if(j.saved){status('已儲存到 '+j.saved);projects()}
+    ok=true;
+  }catch(e){status(e.message,true)}
+  busy=false; q.done.forEach(d=>d(ok)); pump();
+}
+async function apply(j,body={}){
+  if(!j.image)return;
+  if(j.base){base=j.base;masks={};sel=null;prevSeed={};$('prompt').value=j.prompt;if(j.N)$('steps').value=j.N}
+  const pending=queue.length>0;
+  // values the user is still changing must not be overwritten by an older answer
+  const keep=pending||dragging?cur():null;
+  S=j; if(keep){const i=S.layers.findIndex(l=>l.id===keep.id);if(i>=0)S.layers[i]={...keep,mask_version:S.layers[i].mask_version}}
+  $('img').src=j.image;$('img').hidden=false;$('hint').hidden=true;
+  if(body.op==='add')sel=j.selected;
+  if(!cur())sel=S.layers.length?S.layers[S.layers.length-1].id:null;
+  const own=body.op==='update'&&body.mask?body.id:null;
+  await Promise.all(S.layers.map(async l=>{
+    const m=masks[l.id]; if(m&&m.v===l.mask_version)return;
+    if(m&&(l.id===own||(keep&&l.id===keep.id))){m.v=l.mask_version;m.tint=null;return}   // the page already has this mask
+    const im=new Image();im.src=`/api/mask/${l.id}?v=${l.mask_version}`;
+    try{await im.decode()}catch{return}
+    const c=blank();c.getContext('2d').drawImage(im,0,0);masks[l.id]={c,v:l.mask_version};
+  }));
+  const r=j.report,t=r.layers.filter(x=>x.computed);
+  status(t.length?`重算 ${t.length} 層：編輯 ${r.edit_sec.toFixed(2)} 秒`+(r.invert_sec?`，反轉 ${r.invert_sec.toFixed(2)} 秒`:''):'沒有需要重算的圖層');
+  render();
+}
+const op=(name,o={})=>send('/api/op',{op:name,...o});
+function update(params,{record=true,mask=false}={}){
+  const l=cur(); if(!l)return;
+  if('seed' in params&&+params.seed!==+l.seed)prevSeed[l.id]=+l.seed;
+  Object.assign(l,params);
+  const b={op:'update',id:l.id,params,record}; if(mask){b.mask=masks[l.id].c.toDataURL('image/png');masks[l.id].tint=null}
+  render(); return send('/api/op',b);
+}
+
+// ---- layer list (newest on top, like the paper's editor); the selected layer shows its controls
+function render(){
+  const form=$('form'),a=document.activeElement,inForm=form.contains(a),ss=inForm&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;
+  $('holder').append(form);
+  const box=$('layers');box.textContent='';
+  const btn=(html,title,f,dis,cls)=>{const e=document.createElement('button');e.innerHTML=html;e.title=title;e.setAttribute('aria-label',title);e.onclick=f;e.disabled=!!dis;if(cls)e.className=cls;return e};
+  [...S.layers].reverse().forEach(l=>{
+    const i=S.layers.indexOf(l),d=document.createElement('div');d.className='layer'+(l.id===sel?' sel':'')+(l.visible?'':' off');
+    const h=document.createElement('div');h.className='head';d.append(h);
+    const th=document.createElement('canvas');th.width=th.height=34;if(masks[l.id])th.getContext('2d').drawImage(masks[l.id].c,0,0,34,34);
+    const nm=btn('','選取圖層',()=>{sel=l.id;render()},false,'name');
+    nm.innerHTML=`<span>圖層 ${i+1} <small>Layer ${i+1}</small>${l.from_inversion&&l.visible?'<span class="badge" title="這一層的編輯從反轉的軌跡開始">反轉起點</span>':''}</span><small><span>${(l.prompt||'還沒輸入編輯內容').replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')}</span></small>`;
+    h.append(btn(icon(l.visible?'eye':'eyeoff'),l.visible?'隱藏圖層':'顯示圖層',()=>op('visible',{id:l.id,visible:!l.visible}),false,'icon'),th,nm,
+      btn('↑','往上移',()=>op('move',{id:l.id,index:i+1}),i===S.layers.length-1,'icon'),btn('↓','往下移',()=>op('move',{id:l.id,index:i-1}),i===0,'icon'),
+      btn(icon('trash'),'刪除圖層',()=>op('remove',{id:l.id}),false,'icon'));
+    if(l.id===sel)d.append(form);
+    box.append(d);
+  });
+  if(base){const d=document.createElement('div');d.className='layer';const h=document.createElement('div');h.className='head';d.append(h);
+    const b=btn('<span>原圖 <small>Layer 0</small></span><small>按住可以對照</small>','按住顯示原圖',null,false,'name');
+    const th=document.createElement('img');th.src=base;th.width=th.height=34;th.alt='';th.style.borderRadius='3px';
+    const show=v=>()=>{$('img').src=v?base:S.image};b.onpointerdown=show(1);b.onpointerup=b.onpointerleave=b.onpointercancel=show(0);
+    b.onkeydown=e=>{if(e.key===' '||e.key==='Enter')show(1)()};b.onkeyup=b.onblur=show(0);h.append(th,b);box.append(d)}
+  const l=cur();
+  if(l)for(const k of ['prompt','negative_prompt','seed','strength','n','guidance']){const e=$('f_'+k);if(a!==e||e.type==='range')e.value=l[k]}
+  $('invhint').hidden=!(l&&l.from_inversion&&l.visible&&+l.strength<0.75);
+  if(l){$('so').value=(+l.strength).toFixed(2);$('go').value=(+l.guidance).toFixed(1);$('reuse').disabled=!(l.id in prevSeed)}
+  if(inForm&&form.isConnected&&document.activeElement!==a){a.focus();if(ss)try{a.setSelectionRange(...ss)}catch{}}
+  $('undo').disabled=!S.can_undo;$('redo').disabled=!S.can_redo;$('sizeo').value=$('size').value;$('breuse').disabled=prevBase===null;
+  $('maskrow').hidden=!$('custom').checked;
+  for(const id of ['add','clear','save','dl'])$(id).disabled=!base;
+  overlay();
+}
+
+// ---- canvas: all masks with labels (like Fig. 8), or the selected mask while painting
+function tinted(m,color){
+  if(m.tint&&m.tint.color===color)return m.tint;
+  const a=m.c.getContext('2d').getImageData(0,0,512,512),d=a.data,[r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));let sx=0,sy=0,n=0;
+  for(let i=0;i<d.length;i+=4){const v=d[i];if(v>127){const p=i/4;sx+=p%512;sy+=p/512|0;n++}d[i+3]=v*.45;d[i]=r;d[i+1]=g;d[i+2]=b}
+  const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').putImageData(a,0,0);
+  return m.tint={color,c,x:n?sx/n:0,y:n?sy/n:0,n};
+}
+function overlay(){
+  ctx.clearRect(0,0,512,512);
+  if($('showall').checked&&!dragging){
+    S.layers.forEach((l,i)=>{const m=masks[l.id];if(!m||!l.visible)return;const t=tinted(m,COLORS[i%COLORS.length]);if(!t.n)return;ctx.drawImage(t.c,0,0);
+      const s=`L${i+1}: ${l.prompt||'…'}`;ctx.font='bold 13px system-ui,sans-serif';const w=Math.min(ctx.measureText(s).width,220)+10,x=Math.min(Math.max(t.x-w/2,2),510-w),y=Math.min(Math.max(t.y-10,2),490);
+      ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x,y,w,20);ctx.fillStyle=COLORS[i%COLORS.length];ctx.fillText(s,x+5,y+15,220)});
+  }else{const m=cur()&&masks[sel];
+    if(m&&(dragging||cursor)){const t=tinted(m,COLORS[S.layers.indexOf(cur())%COLORS.length]);ctx.drawImage(t.c,0,0)}}
+  if(cursor&&base){const s=+$('size').value;ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();
+    mode()==='box'?ctx.rect(cursor.x-s/2,cursor.y-s/2,s,s):ctx.arc(cursor.x,cursor.y,s/2,0,7);ctx.stroke()}
+}
+function paint(a,b){
+  const m=masks[sel],x=m.c.getContext('2d'),s=+$('size').value;m.tint=null;
+  if(mode()==='box'){x.fillStyle='#000';x.fillRect(0,0,512,512);x.fillStyle='#fff';x.fillRect(Math.round(b.x-s/2),Math.round(b.y-s/2),s,s);return}
+  x.strokeStyle=mode()==='erase'?'#000':'#fff';x.lineCap='round';x.lineWidth=s;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x+.01,b.y);x.stroke();
+}
+const pos=e=>{const r=over.getBoundingClientRect();return{x:(e.clientX-r.left)*512/r.width,y:(e.clientY-r.top)*512/r.height}};
+over.onpointerdown=async e=>{
+  if(e.button||!base)return; const p=pos(e);
+  if(!cur()){if(!await op('add'))return; if(!masks[sel])return; paint(p,p);update({},{mask:true});return}
+  if(!masks[sel])return;
+  over.setPointerCapture(e.pointerId);dragging=true;last=p;paint(p,p);
+  if(mode()==='box')update({},{mask:true});else overlay();
+};
+over.onpointermove=e=>{
+  cursor=pos(e); if(dragging){paint(last,cursor);
+    if(mode()==='box'&&Math.hypot(cursor.x-last.x,cursor.y-last.y)>=6){last=cursor;update({seed:+cur().seed+1},{record:false,mask:true})}
+    else if(mode()!=='box')last=cursor}
+  overlay();
+};
+over.onpointerup=over.onpointercancel=()=>{if(!dragging)return;dragging=false;update({},{mask:true,record:mode()!=='box'})};
+over.onpointerleave=()=>{cursor=null;overlay()};
+let wheelT=0,wheelSum=0;
+over.addEventListener('wheel',e=>{
+  if(!cur())return; e.preventDefault(); const now=Date.now(),fresh=now-wheelT>800; wheelT=now; if(fresh)wheelSum=0;
+  wheelSum+=e.deltaMode?e.deltaY*40:e.deltaY; const k=Math.trunc(wheelSum/50); if(!k)return; wheelSum-=k*50;
+  update({seed:Math.max(0,+cur().seed-Math.sign(k))},{record:fresh});
+},{passive:false});
+
+// ---- controls
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{brush=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));overlay()});
+$('custom').onchange=()=>{$('maskrow').hidden=!$('custom').checked;overlay()};
+$('size').oninput=()=>{$('sizeo').value=$('size').value};$('showall').onchange=overlay;
+$('bguid').oninput=()=>{$('bguido').value=(+$('bguid').value).toFixed(1)};
+$('clearmask').onclick=()=>{if(!cur()||!masks[sel])return;const x=masks[sel].c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,512,512);update({},{mask:true})};
+$('form').onsubmit=e=>e.preventDefault();
+for(const k of ['prompt','negative_prompt'])$('f_'+k).onchange=e=>update({[k]:e.target.value});
+$('f_seed').onchange=e=>{const v=parseInt(e.target.value);if(v>=0)update({seed:v});else render()};
+$('f_n').onchange=e=>update({n:+e.target.value});
+for(const k of ['strength','guidance']){$('f_'+k).onchange=e=>update({[k]:+e.target.value});$('f_'+k).oninput=e=>{$(k==='strength'?'so':'go').value=(+e.target.value).toFixed(k==='strength'?2:1)}}
+$('alpha1').onclick=()=>update({strength:1});
+$('rand').onclick=()=>update({seed:Math.floor(Math.random()*2**31)});
+$('reuse').onclick=()=>{const l=cur();if(l&&l.id in prevSeed)update({seed:prevSeed[l.id]})};
+$('brand').onclick=()=>{prevBase=+$('bseed').value||0;$('bseed').value=Math.floor(Math.random()*2**31);render()};
+$('breuse').onclick=()=>{if(prevBase===null)return;const v=+$('bseed').value||0;$('bseed').value=prevBase;prevBase=v;render()};
+$('add').onclick=()=>op('add');$('clear').onclick=()=>op('clear');$('undo').onclick=()=>op('undo');$('redo').onclick=()=>op('redo');
+$('gen').onsubmit=e=>{e.preventDefault();send('/api/generate',{prompt:$('prompt').value,seed:parseInt($('bseed').value)||0,guidance:+$('bguid').value},{wait:'生成中…'})};
+$('up').onclick=()=>$('file').click();
+$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const d=new FormData();d.append('file',f);d.append('prompt',$('prompt').value);$('file').value='';send('/api/upload',d,{wait:'反轉圖片中…'})};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=S.image;a.download='ldb_result.png';a.click()};
+$('save').onclick=()=>send('/api/save',{name:$('pname').value.trim()});
+$('load').onclick=()=>{if($('plist').value){$('pname').value=$('plist').value;send('/api/load',{name:$('plist').value},{wait:'開啟中…'})}};
+async function projects(){const a=await(await fetch('/api/projects')).json();$('plist').replaceChildren(...a.map(n=>new Option(n,n)));$('load').disabled=!a.length}
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|SELECT/.test(e.target.tagName)&&e.target.type!=='range')return;
+  const k=e.key.toLowerCase();if(k==='z'||k==='y'){e.preventDefault();op(k==='y'||e.shiftKey?'redo':'undo')}});
+render();projects().catch(()=>{});fetch('/api/state').then(r=>r.json()).then(j=>apply(j)).catch(()=>status('連不到伺服器',true));
+</script></body></html>

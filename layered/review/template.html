@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>RQ2 圖層盲評</title>
+<style>
+body{max-width:1400px;margin:2% auto;padding:0 2%;background:#f5f6f3;color:#162e38;font:16px system-ui}
+header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header strong{font-size:24px;margin-right:auto}
+main{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:18px auto}
+img{width:100%;cursor:zoom-in}dialog img{max-width:80vw;width:640px;cursor:zoom-out}
+button,select{padding:8px 15px;border:1px solid #abc;border-radius:6px;background:white;cursor:pointer}
+button.active,#save{background:#076761;color:white}section{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;padding:8px 12px;background:white;border-bottom:1px solid #ddd}
+nav{margin-top:16px}#msg{color:#924016}small{color:#346678}dialog{border:none;padding:8px}
+</style>
+<header><strong>RQ2　圖層盲評</strong><span id="count"></span><button id="save">下載標註 CSV</button></header>
+<p>按圖片放大。逐題判斷指定內容是否清楚可辨，僅有色塊或碎片不算。第 4 題問的是「消失」，請注意方向。無法確定先跳過。</p>
+<main></main><div id="questions"></div>
+<nav><button id="prev">上一組</button><select id="jump"></select><button id="next">下一組</button><button id="todo">找未答題</button><span id="msg"></span></nav>
+<p><small>本機瀏覽器暫存進度。請定期下載 CSV 備份，全部完成後交回最後一份。換裝置或清除瀏覽資料會失去暫存。</small></p>
+<dialog onclick="this.close()"><img alt="放大檢視"></dialog>
+<script>
+const cards=/*DATA*/[], $=s=>document.querySelector(s),store='rq2-review-42-v1';
+let i=0, labels={};
+try{labels=JSON.parse(localStorage.getItem(store)||'{}')}catch{}
+const titles=['原圖','① 加入 L1','② 加入 L2','③ 隱藏 L1','④ 修改 L1'];
+const ask=['① 看得到 L1 嗎','② 仍看得到 L1 嗎','② 看得到 L2 嗎','③ 原 L1 已消失嗎','③ 看得到 L2 嗎','④ 看得到新 L1 嗎','④ 看得到 L2 嗎'];
+cards.forEach((_,k)=>$('#jump').add(new Option('組別 '+(k+1),k)));
+function show(k){
+ i=Math.min(cards.length-1,Math.max(0,k));$('#jump').value=i;
+ $('main').replaceChildren();
+ cards[i][0].forEach((p,j)=>{let d=document.createElement('div'),im=new Image();d.textContent=titles[j];im.src='data:image/jpeg;base64,'+p;im.onclick=()=>{$('dialog img').src=im.src;$('dialog').showModal()};d.append(im);$('main').append(d)});
+ render()
+}
+function render(){
+ $('#count').textContent='已答 '+Object.keys(labels).length+' / '+cards.length*7;
+ $('#questions').replaceChildren();
+ ask.forEach((a,j)=>{let s=document.createElement('section'),key=[i+1,j+1].join(',');
+ s.textContent=(j+1)+'. '+a+'　｜　'+cards[i][1][j];
+ [1,0].forEach(v=>{let b=document.createElement('button');b.textContent=v?'是':'否';b.className=labels[key]===v?'active':'';
+ b.onclick=()=>{if(labels[key]===v)delete labels[key];else labels[key]=v;
+ try{localStorage.setItem(store,JSON.stringify(labels))}catch{$('#msg').textContent='暫存失敗，請下載 CSV'}
+ render()};s.append(b)});$('#questions').append(s)})
+}
+$('#next').onclick=()=>show(i+1);$('#prev').onclick=()=>show(i-1);$('#jump').onchange=e=>show(+e.target.value);
+$('#todo').onclick=()=>{let k=cards.findIndex((_,c)=>ask.some((_,q)=>labels[[c+1,q+1]]===undefined));if(k<0)alert('已完成，請下載 CSV');else show(k)};
+$('#save').onclick=()=>{let csv=['card,q,ok'];cards.forEach((_,c)=>ask.forEach((_,q)=>csv.push([c+1,q+1,labels[[c+1,q+1]]??''].join(','))));
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv.join('\n')],{type:'text/csv'}));a.download='human_labels.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+show(0)
+</script></html>

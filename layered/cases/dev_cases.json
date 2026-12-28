@@ -1,0 +1,191 @@
+{
+ "version": 1,
+ "status": "tuning only",
+ "dataset": "MagicBrush dev, turns 1 and 2",
+ "order": "case_candidates.py --split dev --seed 0 --separate 12",
+ "note": "dev has no captions; `source` was written by hand",
+ "rules": {
+  "removal": "turn 1 or 2 removes something or asks for an empty scene; the method has no prompt for that",
+  "pose": "turn 1 or 2 changes a pose, action, expression or open/closed state, not a visible object or attribute",
+  "depends": "turn 2 only makes sense if turn 1 is present, so hiding layer 1 leaves layer 2 undefined",
+  "covers": "mask 2 replaces most of layer 1, so there is nothing left of it to preserve",
+  "mask": "the mask does not cover what the instruction names",
+  "small": "a mask covers less than 2% of the image",
+  "same": "both turns add the same thing, so a removed layer 1 cannot be told from layer 2"
+ },
+ "cases": [
+  {
+   "no": 1,
+   "id": "565269",
+   "kind": "overlap",
+   "iou": 0.454,
+   "source": "a bus stop sign on a city street",
+   "turn1": "add a bus station",
+   "turn2": "Add people",
+   "orig1": "a gray metal box on a street",
+   "layer1": "a glass bus station on a street",
+   "layer1_revised": "a small green kiosk on a street",
+   "orig2": "a gray metal box below a sign",
+   "layer2": "people standing on a street"
+  },
+  {
+   "no": 4,
+   "id": "153639",
+   "kind": "overlap",
+   "iou": 0.131,
+   "source": "a hand cutting a pizza with a pizza cutter",
+   "turn1": "let the man cut pizza with a knife",
+   "turn2": "make it a pepperoni pizza",
+   "orig1": "a pizza cutter on a pizza",
+   "layer1": "a large kitchen knife on a pizza",
+   "layer1_revised": "a wooden spatula on a pizza",
+   "orig2": "a pizza with mushrooms",
+   "layer2": "a pepperoni pizza"
+  },
+  {
+   "no": 5,
+   "id": "215135",
+   "kind": "overlap",
+   "iou": 0.138,
+   "source": "a white kitchen with an oven and a range hood",
+   "turn1": "Put a wooden floor on the kitchen.",
+   "turn2": "put a table on the kitchen.",
+   "orig1": "a gray kitchen floor",
+   "layer1": "a brown wooden kitchen floor",
+   "layer1_revised": "a black and white checkered kitchen floor",
+   "orig2": "a dark shelf in a kitchen",
+   "layer2": "a white table in a kitchen"
+  },
+  {
+   "no": 6,
+   "id": "122927",
+   "kind": "overlap",
+   "iou": 0.31,
+   "source": "a pheasant walking on a road",
+   "turn1": "Give the bird a long tail.",
+   "turn2": "Add flowers",
+   "orig1": "a blurry dark green background behind a bird",
+   "layer1": "a bird with a very long striped tail",
+   "layer1_revised": "a white wooden fence behind a bird",
+   "orig2": "a blurry dark green background",
+   "layer2": "purple flowers"
+  },
+  {
+   "no": 9,
+   "id": "313345",
+   "kind": "overlap",
+   "iou": 0.212,
+   "source": "the Washington Monument and an American flag under a cloudy sky",
+   "turn1": "change the Washington Monument with the Statue of Liberty",
+   "turn2": "add flying eagles over the statue",
+   "orig1": "a tall stone obelisk",
+   "layer1": "the Statue of Liberty",
+   "layer1_revised": "the Eiffel Tower",
+   "orig2": "a cloudy sky",
+   "layer2": "flying eagles in a cloudy sky"
+  },
+  {
+   "no": 22,
+   "id": "134597",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "a black dog running on grass with an orange frisbee",
+   "turn1": "put a party hat on the dog",
+   "turn2": "make the frisbee blue",
+   "orig1": "a green hedge behind a dog",
+   "layer1": "a colorful party hat on a dog",
+   "layer1_revised": "a brown cowboy hat on a dog",
+   "orig2": "an orange frisbee",
+   "layer2": "a blue frisbee"
+  },
+  {
+   "no": 24,
+   "id": "106772",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "a boy cooking pasta in a kitchen",
+   "turn1": "What if the child was holding a bottle of peper?",
+   "turn2": "What if there was a drawing of a bird on his shirt?",
+   "orig1": "a hand holding a white spoon",
+   "layer1": "a hand holding a pepper bottle",
+   "layer1_revised": "a hand holding a large carrot",
+   "orig2": "a dark picture on a red shirt",
+   "layer2": "a drawing of a white bird on a red shirt"
+  },
+  {
+   "no": 26,
+   "id": "580685",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "hot dogs with toppings on a paper plate",
+   "turn1": "It should be a chocolate cake on the plate.",
+   "turn2": "Put a glass of juice next to the plate.",
+   "orig1": "hot dogs with toppings on a paper plate",
+   "layer1": "a chocolate cake on a paper plate",
+   "layer1_revised": "a green salad on a paper plate",
+   "orig2": "a salt shaker on a table",
+   "layer2": "a glass of orange juice on a table"
+  },
+  {
+   "no": 27,
+   "id": "289514",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "a woman and children cooking in a kitchen",
+   "turn1": "It could be a microwave next to the woman.",
+   "turn2": "Can it be a boy not a girl?",
+   "orig1": "vegetables and a white device on a counter",
+   "layer1": "a white microwave oven on a counter",
+   "layer1_revised": "a red toaster on a counter",
+   "orig2": "a girl with dark hair",
+   "layer2": "a boy with short blond hair"
+  },
+  {
+   "no": 28,
+   "id": "125106",
+   "kind": "separate",
+   "iou": 0.0,
+   "source": "baking ingredients, bananas and a mixer on a counter",
+   "turn1": "replace the chocolate with berries",
+   "turn2": "add a lizard on the counter",
+   "orig1": "a bowl of chocolate chips",
+   "layer1": "a bowl of red berries",
+   "layer1_revised": "a bowl of green grapes",
+   "orig2": "an empty gray counter",
+   "layer2": "a green lizard on a gray counter"
+  }
+ ],
+ "excluded": [
+  {
+   "no": 2,
+   "id": "519172",
+   "reason": "removal"
+  },
+  {
+   "no": 3,
+   "id": "352426",
+   "reason": "pose"
+  },
+  {
+   "no": 7,
+   "id": "302107",
+   "reason": "pose"
+  },
+  {
+   "no": 8,
+   "id": "550349",
+   "reason": "removal"
+  },
+  {
+   "no": 23,
+   "id": "423935",
+   "reason": "small"
+  },
+  {
+   "no": 25,
+   "id": "184184",
+   "reason": "removal"
+  }
+ ],
+ "reserve": []
+}

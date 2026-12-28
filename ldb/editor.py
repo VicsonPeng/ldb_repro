@@ -1,4 +1,4 @@
-"""Layered Diffusion Brushes (Gholami & Xiao, ICCV 2025) -- re-implementation of the single-edit core (Group A).
+"""Layered Diffusion Brushes (Gholami & Xiao, ICCV 2025) -- re-implementation of the single-edit core.
 
 Paper -> code mapping (arXiv 2405.00313v2, Sec. 3 / Algorithm 2):
   N          total DDIM steps of the source trajectory                     (default 25)
@@ -31,7 +31,7 @@ DEFAULT_MODEL = "Lykon/dreamshaper-7"
 
 @dataclass
 class EditParams:
-    """One brush stroke / layer edit.  All fields are plain values so a layer can be serialised (JSON) by Group B."""
+    """One brush stroke / layer edit.  All fields are plain values so a layer can be serialised (JSON) by the layer system."""
     mask: np.ndarray                 # (H, W) float/bool in [0, 1], image resolution (512x512)
     prompt: str                      # edit prompt P'
     seed: int = 0                    # S'

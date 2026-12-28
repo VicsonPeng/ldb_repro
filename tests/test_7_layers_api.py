@@ -1,4 +1,4 @@
-"""[7] Layer API semantics that Group B relies on (paper Sec. 3.3)."""
+"""[7] Layer API semantics that the layer system relies on (paper Sec. 3.3)."""
 import numpy as np
 import torch
 from ldb import EditParams
